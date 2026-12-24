@@ -8603,6 +8603,12 @@ function Nx.Map:InitTables()
 --			end		
 	end
 	
+	-- The starting zones have several maps, one for each phase, over the same area
+
+	for aid, base in pairs ({ [681] = 544, [682] = 544, [539] = 545, [678] = 545, [679] = 545 }) do
+		Nx.AIdToId[aid] = Nx.AIdToId[aid] or Nx.AIdToId[base]
+	end
+
 	-- Init instance entries
 
 	for k, v in pairs (Nx.Zones) do

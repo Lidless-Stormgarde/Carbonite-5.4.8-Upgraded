@@ -629,3 +629,99 @@ function Quest:ShowQuestInfo (qId)
 
 	f:Show()
 end
+
+---------------------------------------------------------------------------------------
+-- The game has its own point for every quest in your log (the numbers on the default map).
+-- If the database says something very different, the game is right: a server can differ from
+-- the database, and some of the data is simply wrong.
+-- Only in the zone you are in. What was compared is kept in Nx.qdb.global.PointCheck.
+
+local END_YARDS = 25			-- turn in: a single NPC
+local OBJ_YARDS = 70			-- objective: the game marks the middle of an area
+
+-- Distance in yards of a point and one location ("npc|zone|32|x|y" or "|zone|35|x|y|w|h")
+local function YardsTo (str, zone, x, y, width)
+
+	local _, z, typ, lx, ly, w, h = Nx.Split ("|", str)
+	z, typ, lx, ly = tonumber (z), tonumber (typ), tonumber (lx), tonumber (ly)
+	if z ~= zone or not lx or not ly then
+		return
+	end
+	if typ == 32 then
+		w, h = 0, 0
+	else
+		w = (tonumber (w) or 0) / 1002 * 100
+		h = (tonumber (h) or 0) / 668 * 100
+	end
+	local dx = x < lx and lx - x or x > lx + w and x - lx - w or 0
+	local dy = y < ly and ly - y or y > ly + h and y - ly - h or 0
+	dx = dx * width / 100
+	dy = dy * width / 150				-- Maps are 3 : 2
+	return (dx * dx + dy * dy) ^ .5
+end
+
+function Quest:CheckGamePoint (id, qi, quest, title, isComplete, lbCnt, mapId, zone)
+
+	if mapId ~= Nx.Map:GetRealMapId() or (GetCurrentMapDungeonLevel() or 0) > 0 then
+		return
+	end
+	local info = Nx.Map.MapWorldInfo[mapId]
+	local width = info and info[1] and info[1] * 500
+	local _, x, y = QuestPOIGetIconInfo (id)
+	if not width or not x or not y or (x == 0 and y == 0) then
+		return
+	end
+	x = x * 100
+	y = y * 100
+
+	local all = Nx.qdb.global.PointCheck or {}
+	Nx.qdb.global.PointCheck = all
+	local key = id .. (isComplete and "E" or "O")
+	local point = format ("%s|%.2f|%.2f", zone, x, y)
+	if all[key] and all[key].Game == point then
+		if not all[key].Fixed or quest["Checked" .. key] then
+			return
+		end
+	end
+	quest["Checked" .. key] = true
+
+	local old, best
+	if isComplete then
+		old = quest["End"]
+		best = old and YardsTo (old, zone, x, y, width)
+		local fixed = not best or best > END_YARDS
+		if fixed then
+			quest["End"] = format ("%s|%s|32|%.2f|%.2f", old and Nx.Split ("|", old) or "", zone, x, y)
+		end
+		all[key] = { Title = title, Game = point, DB = old, Yards = best and floor (best), Fixed = fixed or nil }
+	else
+		local objs = quest["Objectives"]
+		if not objs then
+			return
+		end
+		local open = {}
+		for i = 1, lbCnt do
+			local _, _, done = GetQuestLogLeaderBoard (i, qi)
+			if not done then
+				open[#open + 1] = i
+				for _, str in pairs (objs[i] or {}) do
+					local d = YardsTo (str, zone, x, y, width)
+					if d and (not best or d < best) then
+						best = d
+						old = str
+					end
+				end
+			end
+		end
+		local fixed = #open > 0 and (not best or best > OBJ_YARDS)
+		if fixed then
+			for _, i in ipairs (open) do
+				objs[i] = { format ("|%s|32|%.2f|%.2f|6|6", zone, x, y) }
+			end
+		end
+		all[key] = { Title = title, Game = point, DB = old, Yards = best and floor (best), Fixed = fixed or nil }
+	end
+	if all[key].Fixed then
+		Nx.Quest.Watch:Update()
+	end
+end

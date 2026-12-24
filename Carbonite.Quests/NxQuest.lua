@@ -3694,6 +3694,8 @@ function Nx.Quest:ScanBlizzQuestDataZone()
 					Nx.Quests[-id] = patch
 					Nx.Quests[id] = quest	
 					Nx.Quest.Watch:Update()
+				elseif self.CheckGamePoint then
+					self:CheckGamePoint (id, qi, quest, title, isComplete, lbCnt, mapId, zone)
 				end
 			end
 		end
