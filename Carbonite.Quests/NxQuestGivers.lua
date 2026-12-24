@@ -261,6 +261,10 @@ end
 
 local function OnEvent (self, event)
 
+	if event ~= "PLAYER_ENTERING_WORLD" and event ~= "QUEST_ACCEPTED" then
+		Quest:SawNPC (GiverName())
+	end
+
 	if event == "GOSSIP_SHOW" then
 
 		-- title, level, isTrivial, isDaily, isRepeatable, isLegendary
@@ -270,6 +274,7 @@ local function OnEvent (self, event)
 			tinsert (offers, { T = t[i], L = tonumber (t[i + 1]), D = t[i + 3] and true or nil, R = t[i + 4] and true or nil })
 		end
 		Quest:LearnGiver (offers)
+		Quest:SetGiverSeen (GiverName(), #offers > 0)
 
 	elseif event == "QUEST_GREETING" then
 
@@ -279,8 +284,15 @@ local function OnEvent (self, event)
 			tinsert (offers, { T = GetAvailableTitle (i), L = GetAvailableLevel (i), D = daily and true or nil, R = repeatable and true or nil })
 		end
 		Quest:LearnGiver (offers)
+		Quest:SetGiverSeen (GiverName(), #offers > 0)
+
+	elseif event == "QUEST_ACCEPTED" then
+
+		Quest:SetGiverSeen (GiverName() or Quest.LastGiver, false)
 
 	elseif event == "QUEST_DETAIL" then
+
+		Quest.LastGiver = GiverName()
 
 		if not (QuestIsFromAreaTrigger and QuestIsFromAreaTrigger()) then
 			local id = GetQuestID and GetQuestID()
@@ -298,6 +310,9 @@ local f = CreateFrame ("Frame")
 f:RegisterEvent ("GOSSIP_SHOW")
 f:RegisterEvent ("QUEST_GREETING")
 f:RegisterEvent ("QUEST_DETAIL")
+f:RegisterEvent ("QUEST_ACCEPTED")
+f:RegisterEvent ("QUEST_PROGRESS")
+f:RegisterEvent ("QUEST_COMPLETE")
 f:RegisterEvent ("PLAYER_ENTERING_WORLD")
 f:SetScript ("OnEvent", OnEvent)
 
@@ -632,8 +647,9 @@ end
 
 ---------------------------------------------------------------------------------------
 -- The game has its own point for every quest in your log (the numbers on the default map).
--- If the database says something very different, the game is right: a server can differ from
--- the database, and some of the data is simply wrong.
+-- If the database says something very different, the game is right most of the time: a server can
+-- differ from the database, and some of the data is simply wrong. But the points of the server can
+-- be wrong too, so for a turn in the database is kept if something proves it (see DecideEnd).
 -- Only in the zone you are in. What was compared is kept in Nx.qdb.global.PointCheck.
 
 local END_YARDS = 25			-- turn in: a single NPC
@@ -660,6 +676,124 @@ local function YardsTo (str, zone, x, y, width)
 	return (dx * dx + dy * dy) ^ .5
 end
 
+-- Where we have talked to an NPC: [map][name] = { "x|y", ... }
+
+function Quest:SawNPC (name)
+
+	local map = Nx.Map:GetMap (1)
+	local mapId = map and map.RMapId
+	local zone = mapId and Nx.MapIdToNxzone[mapId]
+	local info = zone and Nx.Map.MapWorldInfo[mapId]
+	if not (name and info and info[1] and Nx.qdb and Nx.qdb.global) or Nx.Map:IsInstanceMap (mapId) then
+		return
+	end
+	local x, y = map.PlyrRZX, map.PlyrRZY
+	if not x or (x == 0 and y == 0) then
+		return
+	end
+
+	local seen = Nx.qdb.global.NPCSeen or {}
+	Nx.qdb.global.NPCSeen = seen
+	seen[zone] = seen[zone] or {}
+	local list = seen[zone][name] or {}
+	seen[zone][name] = list
+	for _, pos in ipairs (list) do
+		if YardsTo (format ("|%s|32|%s", zone, pos), zone, x, y, info[1] * 500) < 10 then
+			return
+		end
+	end
+	tinsert (list, 1, format ("%.2f|%.2f", x, y))
+	list[9] = nil
+
+	for key, e in pairs (Nx.qdb.global.PointCheck or {}) do
+		if e.NPC == name then
+			self:DecideEnd (key, e)
+		end
+	end
+end
+
+-- Did we talk to the NPC of this turn in at the point of the database ("DB") or of the game ("Game")?
+
+local function Proof (e, zone, gx, gy)
+
+	local seen = Nx.qdb.global.NPCSeen
+	local game
+	for _, pos in ipairs (seen and seen[zone] and seen[zone][e.NPC] or {}) do
+		local x, y = Nx.Split ("|", pos)
+		x, y = tonumber (x), tonumber (y)
+		if e.DB and (YardsTo (e.DB, zone, x, y, e.Width) or 999) < 15 then
+			return "DB"
+		end
+		if YardsTo (format ("|%s|32|%s|%s", zone, gx, gy), zone, x, y, e.Width) < 15 then
+			game = "Game"
+		end
+	end
+	return game
+end
+
+-- The turn in point of the database or of the game?
+
+function Quest:DecideEnd (key, e)
+
+	local id = tonumber (strmatch (key, "^(%d+)E$"))
+	local quest = id and Nx.Quests[id]
+	if not quest or not e.Width then
+		return
+	end
+
+	local zone, gx, gy = Nx.Split ("|", e.Game)
+	zone, gx, gy = tonumber (zone), tonumber (gx), tonumber (gy)
+	local useGame = not e.Yards or e.Yards > END_YARDS
+
+	if useGame and e.Yards and e.NPC then
+
+		local proof = Proof (e, zone, gx, gy)
+		if proof == "DB" then
+			useGame = false
+
+		elseif not proof then
+
+			-- Who was right about the other NPCs of this zone, where they did not agree?
+			local db, game = 0, 0
+			for _, e2 in pairs (Nx.qdb.global.PointCheck) do
+				if e2.Width and e2.NPC and e2.Yards and e2.Yards > END_YARDS then
+					local z2, x2, y2 = Nx.Split ("|", e2.Game)
+					if tonumber (z2) == zone then
+						local p = Proof (e2, zone, tonumber (x2), tonumber (y2))
+						if p == "DB" then
+							db = db + 1
+						elseif p == "Game" then
+							game = game + 1
+						end
+					end
+				end
+			end
+			if db >= 2 and db > game * 2 then
+				useGame = false
+			end
+		end
+
+		-- The game has different points for other quests of the same NPC at the same place
+		for key2, e2 in pairs (Nx.qdb.global.PointCheck) do
+			if proof ~= "Game" and key2 ~= key and e2.Width and e2.NPC == e.NPC and e2.DB and strfind (key2, "E$") then
+				local _, z2, _, x2, y2 = Nx.Split ("|", e2.DB)
+				if tonumber (z2) == zone and YardsTo (e.DB, zone, tonumber (x2), tonumber (y2), e.Width) < 15 then
+					if YardsTo (format ("|%s|32|%s|%s", zone, gx, gy), zone, tonumber ((select (2, Nx.Split ("|", e2.Game)))), tonumber ((select (3, Nx.Split ("|", e2.Game)))), e.Width) > END_YARDS then
+						useGame = false
+					end
+				end
+			end
+		end
+	end
+
+	e.Fixed = useGame or nil
+	local point = useGame and format ("%s|%s|32|%.2f|%.2f", e.DB and Nx.Split ("|", e.DB) or "", zone, gx, gy) or e.DB
+	if quest["End"] ~= point then
+		quest["End"] = point
+		Nx.Quest.Watch:Update()
+	end
+end
+
 function Quest:CheckGamePoint (id, qi, quest, title, isComplete, lbCnt, mapId, zone)
 
 	if mapId ~= Nx.Map:GetRealMapId() or (GetCurrentMapDungeonLevel() or 0) > 0 then
@@ -678,6 +812,29 @@ function Quest:CheckGamePoint (id, qi, quest, title, isComplete, lbCnt, mapId, z
 	Nx.qdb.global.PointCheck = all
 	local key = id .. (isComplete and "E" or "O")
 	local point = format ("%s|%.2f|%.2f", zone, x, y)
+
+	if isComplete then
+
+		quest.DBEnd = quest.DBEnd or quest["End"]			-- As it was in the database
+		local db = quest.DBEnd
+		local e = all[key]
+		if e and e.Width and e.Game == point and e.DB == db and quest["Checked" .. key] then
+			return
+		end
+		quest["Checked" .. key] = true
+
+		local yards = db and YardsTo (db, zone, x, y, width)
+		local npc = db and self:UnpackSE (db)
+		all[key] = { Title = title, Game = point, DB = db, Yards = yards and floor (yards), NPC = npc, Width = width }
+		self:DecideEnd (key, all[key])
+		for key2, e2 in pairs (all) do
+			if key2 ~= key and npc and e2.NPC == npc then
+				self:DecideEnd (key2, e2)
+			end
+		end
+		return
+	end
+
 	if all[key] and all[key].Game == point then
 		if not all[key].Fixed or quest["Checked" .. key] then
 			return
@@ -686,15 +843,7 @@ function Quest:CheckGamePoint (id, qi, quest, title, isComplete, lbCnt, mapId, z
 	quest["Checked" .. key] = true
 
 	local old, best
-	if isComplete then
-		old = quest["End"]
-		best = old and YardsTo (old, zone, x, y, width)
-		local fixed = not best or best > END_YARDS
-		if fixed then
-			quest["End"] = format ("%s|%s|32|%.2f|%.2f", old and Nx.Split ("|", old) or "", zone, x, y)
-		end
-		all[key] = { Title = title, Game = point, DB = old, Yards = best and floor (best), Fixed = fixed or nil }
-	else
+	do
 		local objs = quest["Objectives"]
 		if not objs then
 			return
@@ -725,3 +874,272 @@ function Quest:CheckGamePoint (id, qi, quest, title, isComplete, lbCnt, mapId, z
 		Nx.Quest.Watch:Update()
 	end
 end
+
+---------------------------------------------------------------------------------------
+-- What the game shows near us, as far as an addon can see it:
+-- - the tooltip of the minimap has the names of the blips under the mouse. A quest giver that
+--   is there has a quest for us now: its green ! turns yellow.
+-- - the name plates. If we stand at a quest giver and it has no name plate, then it is on
+--   another level (cave, tower) or not here now: its ! or ? is faded. Only with friendly name plates on.
+--   Units behind the camera have no name plate, so once it was seen it counts as here until we leave.
+
+local NEAR_YARDS = 25
+local FAR_YARDS = 50
+
+Quest.GiverSeen = {}			-- [name] = true: has a quest for us now
+Quest.GiverMissing = {}			-- [name] = true: we were there, but it was not
+
+function Quest:GiverState (name)
+	return self.GiverSeen[name] and "seen" or self.GiverMissing[name] and "missing" or nil
+end
+
+local function Redraw()
+	local map = Nx.Map:GetMap (1)
+	if map and map.Guide then
+		map.Guide:UpdateMapIcons()
+	end
+end
+
+function Quest:SetGiverSeen (name, seen)
+
+	if not name then
+		return
+	end
+	seen = seen or nil
+	if self.GiverSeen[name] ~= seen or (seen and self.GiverMissing[name]) then
+		self.GiverSeen[name] = seen
+		self.GiverMissing[name] = nil
+		Redraw()
+	end
+end
+
+local function Clean (text)
+	text = text:gsub ("|c%x%x%x%x%x%x%x%x", ""):gsub ("|r", ""):gsub ("|T.-|t", ""):gsub ("|A.-|a", "")
+	return strtrim (text)
+end
+
+-- The game puts an arrow before the names that are not on our level:
+-- |TInterface\Minimap\Minimap-PositionArrows:0:0:0:0:16:32:0:16:16:32|t  (the lower half of the picture is the down arrow)
+
+local LEVEL_TIPS = {
+	above = "Above you",
+	below = "Below you",
+	other = "Above or below you",
+}
+
+Quest.GiverLevel = {}			-- [name] = "above", "below" or "other"
+
+function Quest:SetGiverLevel (name, level)
+
+	if self.GiverLevel[name] ~= level then
+		self.GiverLevel[name] = level
+		Redraw()
+	end
+end
+
+-- Why to fade the icon of this NPC. nil if it should not be faded.
+
+function Quest:FadeTip (name)
+
+	local level = self.GiverLevel[name]
+	if level then
+		return LEVEL_TIPS[level]
+	end
+	return self.GiverMissing[name] and "Not seen here: above or below you, or not here now" or nil
+end
+
+local function TipLevel (line)
+
+	local top = line:match ("PositionArrows:%d+:%d+:%-?%d+:%-?%d+:%d+:%d+:%d+:%d+:(%d+):")
+	if top then
+		return top == "0" and "above" or "below"
+	end
+	return line:find ("PositionArrows") and "other" or nil
+end
+
+function Quest:ReadMinimapTip()
+
+	if not GameTooltip:IsShown() or GetMouseFocus() ~= Minimap then
+		self.LastMiniTip = nil
+		return
+	end
+
+	local text = ""
+	for i = 1, GameTooltip:NumLines() do
+		local fs = _G["GameTooltipTextLeft" .. i]
+		text = text .. (fs and fs:GetText() or "") .. "\n"
+	end
+	if text == self.LastMiniTip then
+		return
+	end
+	self.LastMiniTip = text
+
+	local turnIn = self:TurnInNPCs()
+	for line in text:gmatch ("[^\r\n]+") do
+		local name = Clean (line)
+		for _, g in ipairs (self.DrawnGivers or {}) do
+			if g.Name == name and self:GiverYards (g) < 300 then
+				self:SetGiverLevel (name, TipLevel (line))
+				if not turnIn[name] then
+					self:SetGiverSeen (name, true)
+				end
+				break
+			end
+		end
+		if turnIn[name] then
+			self:SetGiverLevel (name, TipLevel (line))
+		end
+	end
+end
+
+-- Distance of a drawn giver from us, if its map is the one we are in
+
+function Quest:GiverYards (g)
+
+	local map = Nx.Map:GetMap (1)
+	local info = map and (g.MapId or self.DrawnMapId) == map.RMapId and Nx.Map.MapWorldInfo[map.RMapId]
+	if not info or not info[1] or (map.PlyrRZX == 0 and map.PlyrRZY == 0) then
+		return 99999
+	end
+	local dx = (g.X - map.PlyrRZX) * info[1] * 5
+	local dy = (g.Y - map.PlyrRZY) * info[1] * 5 / 1.5
+	return (dx * dx + dy * dy) ^ .5
+end
+
+local plates = {}
+local children = 0
+
+local function PlateNames()
+
+	local num = WorldFrame:GetNumChildren()
+	if num ~= children then
+		children = num
+		for _, f in ipairs ({ WorldFrame:GetChildren() }) do
+			local n = f:GetName()
+			if n and not plates[f] and n:find ("^NamePlate%d") then
+				local _, names = f:GetChildren()
+				plates[f] = names and names:GetRegions() or nil
+			end
+		end
+	end
+
+	local t = {}
+	for f, fs in pairs (plates) do
+		if f:IsShown() and fs.GetText then
+			t[fs:GetText() or ""] = true
+		end
+	end
+	return t
+end
+
+function Quest:CheckPlates()
+
+	local changed
+
+	-- We went in or out: the levels are not true any more
+	local place = format ("%s %s", tostring (IsIndoors and IsIndoors() or false), tostring (GetCurrentMapDungeonLevel() or 0))
+	if place ~= self.LevelPlace then
+		self.LevelPlace = place
+		if next (self.GiverLevel) then
+			self.GiverLevel = {}
+			changed = true
+		end
+	end
+	if next (self.GiverLevel) then
+		local names = PlateNames()
+		for name in pairs (self.GiverLevel) do
+			if names[name] then
+				self.GiverLevel[name] = nil
+				changed = true
+			end
+		end
+	end
+
+	if GetCVar ("nameplateShowFriends") ~= "1" then
+		if next (self.GiverMissing) then
+			self.GiverMissing = {}
+			changed = true
+		end
+		if changed then
+			Redraw()
+		end
+		return
+	end
+
+	-- The same name can be at several places: the nearest one counts
+	local yards = {}
+	local function add (g)
+		local d = self:GiverYards (g)
+		if d < (yards[g.Name] or 99999) then
+			yards[g.Name] = d
+		end
+	end
+	if Nx.db.char.Map.ShowQuestGivers ~= 1 then
+		for _, g in ipairs (self.DrawnGivers or {}) do
+			add (g)
+		end
+	end
+	for _, cur in ipairs (self.CurQ or {}) do			-- The ? icons
+		if cur.Q and self:IsReady (cur) then
+			local name, zone, x, y = self:GetSEPos (cur.Q["End"] or cur.Q["Start"])
+			if name and name ~= "?" and x and y then
+				add ({ Name = name, MapId = Nx.Map.NxzoneToMapId[zone], X = x, Y = y })
+			end
+		end
+	end
+
+	local names
+	self.NearSince = self.NearSince or {}
+	self.PlateSeen = self.PlateSeen or {}
+	for name, d in pairs (yards) do
+		if d <= FAR_YARDS then
+			names = names or PlateNames()
+			if names[name] then
+				self.PlateSeen[name] = true
+			end
+		else
+			self.PlateSeen[name] = nil
+		end
+		if d <= NEAR_YARDS or self.GiverMissing[name] and d <= FAR_YARDS then
+			if self.PlateSeen[name] then
+				self.NearSince[name] = nil
+				changed = changed or self.GiverMissing[name]
+				self.GiverMissing[name] = nil
+			elseif not self.GiverSeen[name] and not self.GiverMissing[name] then
+				self.NearSince[name] = self.NearSince[name] or GetTime()
+				if GetTime() - self.NearSince[name] > 2 then		-- The plates need a moment
+					self.GiverMissing[name] = true
+					changed = true
+				end
+			end
+		else
+			self.NearSince[name] = nil
+			if d > FAR_YARDS and self.GiverMissing[name] then
+				self.GiverMissing[name] = nil
+				changed = true
+			end
+		end
+	end
+	if changed then
+		Redraw()
+	end
+end
+
+local live = CreateFrame ("Frame")
+local tick = 0
+live:SetScript ("OnUpdate", function (self, elapsed)
+
+	self.Left = (self.Left or 0) - elapsed
+	if self.Left > 0 then
+		return
+	end
+	self.Left = .2
+	if not (Nx.qdb and Nx.db) then
+		return
+	end
+	Quest:ReadMinimapTip()
+	tick = tick + 1
+	if tick % 3 == 0 then
+		Quest:CheckPlates()
+	end
+end)

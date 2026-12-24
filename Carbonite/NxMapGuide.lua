@@ -1193,7 +1193,11 @@ function Nx.Map.Guide:UpdateMapIcons()
 	map:SetIconTypeLevel ("!GQD", 0)
 	map:InitIconType ("!GQC", "WP", "", 10, 10)
 	map:SetIconTypeChop ("!GQC", true)
-	for _, typ in ipairs ({ "!GQ", "!GQD", "!GQC" }) do
+	map:InitIconType ("!GQX", "WP", "", 16, 16)	-- Not seen where it should be: faded
+	map:SetIconTypeChop ("!GQX", true)
+	map:SetIconTypeLevel ("!GQX", 0)
+	map:SetIconTypeAlpha ("!GQX", .35)
+	for _, typ in ipairs ({ "!GQ", "!GQD", "!GQC", "!GQX" }) do
 		map.Data[typ].NavSize = true
 	end
 	local cont1 = 1
@@ -1269,6 +1273,8 @@ function Nx.Map.Guide:UpdateMapIcons()
 					local showComplete = self.ShowQuestGiverCompleted
 					local qIds = Quest.QIds
 					local turnIn = Quest.TurnInNPCs and Quest:TurnInNPCs() or {}
+					Quest.DrawnGivers = {}
+					Quest.DrawnMapId = mapId
 					for namex, qdata in pairs (stzone) do						
 						local name = Nx.Split ("=", namex)
 						local anyDaily
@@ -1341,7 +1347,21 @@ function Nx.Map.Guide:UpdateMapIcons()
 							local startName, zone, x, y = Quest:GetSEPos (quest["Start"])
 							local wx, wy = Map:GetWorldPos (mapId, x, y)
 							local tx = anyDaily and "Interface\\AddOns\\Carbonite\\Gfx\\Map\\IconExclaimB" or "Interface\\AddOns\\Carbonite\\Gfx\\Map\\IconExclaimG"
-							local icon = map:AddIconPt (show and (anyDaily and "!GQD" or "!GQ") or "!GQC", wx, wy, nil, tx)
+							local kind = show and (anyDaily and "!GQD" or "!GQ") or "!GQC"
+							if show then
+								tinsert (Quest.DrawnGivers, { Name = name, X = x, Y = y })
+								local live = Quest.GiverState and Quest:GiverState (name)
+								if live == "seen" and not anyDaily then
+									tx = "Interface\\AddOns\\Carbonite\\Gfx\\Map\\IconExclaim"
+									s = s .. "\n|cffffff40Seen here now"
+								end
+								local fade = Quest.FadeTip and Quest:FadeTip (name)
+								if fade then
+									kind = "!GQX"
+									s = s .. "\n|cff909090" .. fade
+								end
+							end
+							local icon = map:AddIconPt (kind, wx, wy, nil, tx)
 							map:SetIconTip (icon, s)
 							icon.UDataQuestGiverD = qdata
 						end

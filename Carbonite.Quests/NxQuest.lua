@@ -1824,7 +1824,7 @@ function CarboniteQuest:OnInitialize()
 		Dn = "Interface\\Addons\\Carbonite\\Gfx\\Buttons\\DotOn",
 		SizeUp = 10,
 		SizeDn = 13,
-		VRGBAUp = ".25|1|.25|.56",
+		VRGBAUp = ".45|.45|.45|.7",			-- Off is gray
 		VRGBADn = ".25|1|.25|.87",
 	}
 	Nx.Button.TypeData["QuestWatchATrack"] = {
@@ -1834,7 +1834,7 @@ function CarboniteQuest:OnInitialize()
 		Dn = "Interface\\Addons\\Carbonite\\Gfx\\Buttons\\DotOn",
 		SizeUp = 10,
 		SizeDn = 13,
-		VRGBAUp = "1|0|1|.56",
+		VRGBAUp = ".45|.45|.45|.7",
 		VRGBADn = "1|.25|1|.87",
 	}
 	Nx.Button.TypeData["QuestWatchGivers"] = {
@@ -1843,7 +1843,7 @@ function CarboniteQuest:OnInitialize()
 		Tx = "Interface\\Addons\\Carbonite\\Gfx\\Buttons\\DotOn",
 		{
 			Size = 10,
-			VRGBA = "1|.811|.25|.56",
+			VRGBA = ".45|.45|.45|.7",
 		},
 		{
 			Size = 13,
@@ -1861,8 +1861,8 @@ function CarboniteQuest:OnInitialize()
 		Dn = "Interface\\Addons\\Carbonite\\Gfx\\Buttons\\DotOn",
 		SizeUp = 10,
 		SizeDn = 13,
-		VRGBAUp = ".811|.811|.811|.56",
-		VRGBADn = "1|1|1|.87",
+		VRGBAUp = ".45|.45|.45|.7",
+		VRGBADn = ".3|.9|1|.87",			-- Was white, too close to gray
 	}
 	Nx.Button.TypeData["QuestWatch"] = {
 		Bool = true,
@@ -6597,7 +6597,7 @@ function Nx.Quest.List:Update()
 							local obj = quest and quest["Objectives"]
 
 							if obj then
-								desc, zone, loc = Nx.Quest:UnpackObjectiveNew (obj[n])
+								desc, zone, loc = Nx.Quest:UnpackObjectiveNew (obj[ln])
 							end							
 							if ln <= num then
 								desc, typ, done = GetQuestLogLeaderBoard (ln, qn)
@@ -7226,6 +7226,11 @@ function Nx.Quest:UpdateIcons (map)
 					end
 					local daily = Quest.DailyIds[cur.QId] or Quest.DailyDungeonIds[cur.QId]
 					f.texture:SetTexture (daily and "Interface\\AddOns\\Carbonite\\Gfx\\Map\\IconQuestionB" or "Interface\\AddOns\\Carbonite\\Gfx\\Map\\IconQuestion")
+					local fade = Quest.FadeTip and Quest:FadeTip (endName)
+					if fade then
+						f.texture:SetVertexColor (1, 1, 1, .4)
+						f.NxTip = f.NxTip .. "\n|cff909090" .. fade
+					end
 				end
 			end
 		end
@@ -7343,7 +7348,7 @@ function Nx.Quest:UpdateIcons (map)
 					break
 				end
 
-				local objName, objZone, typ = Nx.Quest:UnpackObjectiveNew (obj[n])
+				local objName, objZone, typ = Nx.Quest:UnpackObjectiveNew (obj[1])		-- Was obj[n]: objective 3 needed 3 locations
 
 				if objZone then
 					
@@ -7376,7 +7381,8 @@ function Nx.Quest:UpdateIcons (map)
 							if cnt > 1 then
 								sz = map:GetWorldZoneScale (mapId) / 10.02 * ptSz
 							end							
-							local x, y = Nx.Quest:UnpackLocPtOff (obj[n])
+							for _, pt in ipairs (type (obj) == "table" and obj or { obj }) do
+							local x, y = Nx.Quest:UnpackLocPtOff (pt)
 							local wx, wy = map:GetWorldPos (mapId, x, y)
 
 							local f = map:GetIconStatic (4)							
@@ -7394,6 +7400,7 @@ function Nx.Quest:UpdateIcons (map)
 									f.texture:SetTexture ("Interface\\AddOns\\Carbonite\\Gfx\\Map\\IconCirclePlus")
 									f.texture:SetVertexColor (r, g, b, .5)
 								end
+							end
 							end
 
 						else -- Spans (areas)
@@ -8106,6 +8113,26 @@ function Nx.Quest.Watch:Open()
 	end
 	self.ButShowParty = Nx.Button:Create (self.ButMenu.Frm, "QuestWatchParty", nil, nil, 80, 0, "CENTER", 1, 1, func, self)
 	self.ButShowParty:SetPressed (qopts.NXWWatchParty == nil or qopts.NXWWatchParty)
+
+	-- The tooltip of the switches says if they are on
+
+	local function updateSwitch (but)
+
+		Nx.Button.Update (but)
+
+		local on = but.Pressed and "|cff40ff40On" or "|cffa0a0a0Off"
+		if but.State then
+			on = but.State == 3 and "|cff9090ffDaily only" or but.State == 2 and "|cff40ff40On" or "|cffa0a0a0Off"
+		end
+		but.Frm.NxTip = but.Type.Tip .. ": " .. on
+		if GameTooltip:IsOwned (but.Frm) then
+			Nx:SetTooltipText (but.Frm.NxTip)
+		end
+	end
+	for _, but in ipairs ({ self.ButShowOnMap, self.ButATarget, self.ButQGivers, self.ButShowParty }) do
+		but.Update = updateSwitch
+		but:Update()
+	end
 
 	-- List
 
@@ -10115,6 +10142,10 @@ function Nx.Quest:GetClosestObjectivePos (str, loc, mapId, px, py)
 		cnt = 0
 		for a,b in pairs(str) do				
 			local npc,zone,typ,x, y, w, h = Nx.Split ("|",b)
+			if tonumber (typ) <= 33 then		-- A point has no size: its w and h are not an area
+				w = 0
+				h = 0
+			end
 			w = w / 1002 * 100
 			h = h / 668 * 100			
 			local wx1, wy1 = Map:GetWorldPos (mapId, x, y)

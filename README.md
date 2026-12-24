@@ -29,9 +29,11 @@ Everything that is needed is in this repository:
 | Icon | Meaning |
 | --- | --- |
 | Green **!** | The NPC has a quest for you according to the database |
+| Yellow **!** | The game confirmed that the NPC is there: you talked to it, or pointed at it on the minimap |
 | Blue **!** | Daily quest |
 | Yellow **?** | A quest of yours can be turned in here |
 | Blue **?** | A finished daily can be turned in here |
+| Faded **!** or **?** | The NPC is above or below you, or not here now |
 
 - Turn them on or off with the button of the Watch List, or right click on the map → **Show...** → **Show Quest Givers** / **Show Daily Quest Givers Only**. If the map is empty, check that *Daily ... Only* is not on.
 - The **!** goes away when the quest is in your log or done, and while a quest can be turned in at the same NPC. If an earlier step of a chain is in your log, the later steps do not keep the **!** either.
@@ -42,6 +44,15 @@ Everything that is needed is in this repository:
 The **!** is green on purpose: it comes from a database, so a quest can be shown that the game does not offer you yet (a hidden requirement, for example). What you see above the NPC is always right.
 
 Quests too low or too high for you are hidden by the level filter in the Carbonite options. Set it as you like.
+
+### Above or below you
+Move the mouse over an NPC on the **minimap**. If the game shows an arrow before its name, the NPC is on another level (in a cave, up in a tower), and its icon on the Carbonite map is faded. The tooltip of the icon says **Below you** or **Above you**.
+
+It also works without the mouse when you are within 25 yards: if the NPC has no name plate there, its icon is faded. This needs the name plates of friendly units to be on.
+
+The icon is bright again when you see the name plate of the NPC, or when you go in or out of the cave.
+
+The minimap does not tell what kind of icon is under the mouse, so an NPC that is there for another reason (a trainer, for example) can get a yellow **!** too.
 
 ### Quest Info and quest chains
 A window with the details of the quest and its whole chain, showing which steps are done, in your log or still ahead. Open it with a right click on:
@@ -63,8 +74,15 @@ In a cave that has its own map there were no quest givers, and the targets were 
 ### The game's own quest points
 For the quests in your log, in the zone you are in, the addon compares its data with the point on the default map. If they are far from each other, it uses the point of the game.
 
+The server can be wrong too, so for a turn in the place in the database is kept if you have already talked to the NPC there, if the points of the game contradict each other, or if the database was right about the other NPCs of the zone.
+
+### Switches of the Watch List
+The four dots at the top are gray when they are off, and their tooltip says if they are on or off: quest targets on the map (green), Auto Track (purple), quest givers (yellow), quests of your party (light blue).
+
 ### Fixes of the original
 - Marking the earlier steps of a chain marked wrong quests as done. Old wrong marks are repaired once after login, from the server's list.
+- The second, third... target of a quest was often missing from the map until you selected it (857 targets of 511 quests).
+- The distance of targets that are a single point was wrong.
 - The turn-in place of a quest was always overwritten and the name of the NPC was lost.
 
 ## Chat commands
