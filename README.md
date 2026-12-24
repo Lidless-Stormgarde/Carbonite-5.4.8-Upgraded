@@ -33,7 +33,7 @@ Everything that is needed is in this repository:
 | Yellow **?** | A quest of yours can be turned in here |
 | Blue **?** | A finished daily can be turned in here |
 
-- Turn them on or off with the button of the Watch List, or right click on the map → **Show...** → **Show Quest Givers** / **Show Daily Quest Givers Only**.
+- Turn them on or off with the button of the Watch List, or right click on the map → **Show...** → **Show Quest Givers** / **Show Daily Quest Givers Only**. If the map is empty, check that *Daily ... Only* is not on.
 - The **!** goes away when the quest is in your log or done, and while a quest can be turned in at the same NPC. If an earlier step of a chain is in your log, the later steps do not keep the **!** either.
 - "Report to..." quests, which have no objective, count as ready to turn in.
 - The **!** is as big as the **?** and does not grow when you zoom in.
@@ -56,6 +56,9 @@ The original file was empty. 1769 Pandaria quests were added, 1418 of them with 
 
 ### Starting zones of the goblins and the worgen
 The Lost Isles and Gilneas were empty: their quests were stored under a map number that Carbonite does not know. Now they are on the map.
+
+### Caves
+In a cave that has its own map there were no quest givers, and the targets were in the wrong place. Now the cave is drawn at its real place in the zone, so everything is where it should be, and the distances are right too. The coordinates of Carbonite are those of the zone there. A quest giver on the surface above the cave can also appear: the database does not know the height.
 
 ### The game's own quest points
 For the quests in your log, in the zone you are in, the addon compares its data with the point on the default map. If they are far from each other, it uses the point of the game.

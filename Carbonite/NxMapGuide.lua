@@ -1200,7 +1200,7 @@ function Nx.Map.Guide:UpdateMapIcons()
 	local cont2 = Map.ContCnt
 	local mapId = map:GetCurrentMapId()	
 	if not mapId then return end	
-    if Nx.Map:IsMicroDungeon(mapId) then return end 		
+    if Nx.Map:IsMicroDungeon(mapId) and not map.Cave then return end 		
 	if Nx.Map:IsInstanceMap(Nx.Map:GetRealMapId()) then	return end	
 	if not self.ShowAllCont then
 		cont1 = map:IdToContZone (mapId)

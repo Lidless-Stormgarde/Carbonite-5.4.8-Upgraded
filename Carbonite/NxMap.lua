@@ -290,7 +290,7 @@ function Nx.Map:UpdateOptions (index)
 --		Nx.prt ("Map UpdateOptions %s %s", src.MapPosX, src.MapPosY)
 		opts.NXMapPosX = src.MapPosX
 		opts.NXMapPosY = src.MapPosY
-		opts.NXScale = src.Scale
+		opts.NXScale = src.Scale / (src.CaveRatio or 1)
 	end
 end
 
@@ -3132,7 +3132,7 @@ function Nx.Map:BGMenu_Send (msg)
 
 		if (pX > 0 or pY > 0) and not UnitIsDeadOrGhost (unit) then
 
-			local x, y = self:GetWorldPos (self.RMapId, pX * 100, pY * 100)
+			local x, y = self:GetWorldPos (self.RMapId, self:CaveToZone (pX * 100, pY * 100))
 			local dist = (tx - x) ^ 2 + (ty - y) ^ 2
 
 --			Nx.prt ("%s %s %s = %s", unit, pX, pY, sqrt (dist) * 4.575)
@@ -4242,6 +4242,7 @@ function Nx.Map:Update (elapsed)
 	-- Real map switch
 
 	if self.RMapId ~= rid then
+		self:LeaveCave()
 		if rid ~= 9000 then
 
 --			Nx.prt ("Map zone changed %d, %d", rid, mapId)
@@ -4258,6 +4259,8 @@ function Nx.Map:Update (elapsed)
 		end
 		self.Scale = self.RealScale
 	end
+
+	self:UpdateCave (mapId)
 
 	local plZX, plZY = GetPlayerMapPosition ("player")
 	
@@ -4306,8 +4309,7 @@ function Nx.Map:Update (elapsed)
 		self.PlyrSpeed = 0
 	elseif plZX > 0 or plZY > 0 then	-- Update world position of player if we can get it
 
-		plZX = plZX * 100
-		plZY = plZY * 100
+		plZX, plZY = self:CaveToZone (plZX * 100, plZY * 100)
 
 		local x, y = self:GetWorldPos (mapId, plZX, plZY)
 		
@@ -4407,7 +4409,7 @@ function Nx.Map:Update (elapsed)
 
 					if cX ~= 0 or cY ~= 0 then
 
-						midX, midY = self:GetWorldPos (mapId, cX * 100, cY * 100)
+						midX, midY = self:GetWorldPos (mapId, self:CaveToZone (cX * 100, cY * 100))
 						dtx = 1
 						dty = 1
 
@@ -4444,7 +4446,7 @@ function Nx.Map:Update (elapsed)
 						dy = self.MapH / dty
 						scale = min (min (dx, dy), scale)	-- Smaller of target rect of player to target center
 
-						local scmax = self.InstanceId and 800 or self.LOpts.NXAutoScaleMax
+						local scmax = self.InstanceId and 800 or self.LOpts.NXAutoScaleMax * (self.CaveRatio and max (self.CaveRatio / 4, 1) or 1)
 
 						scale = max (min (scale, scmax), self.LOpts.NXAutoScaleMin)
 						self:Move (mX, mY, scale, 60)
@@ -5264,7 +5266,11 @@ function Nx.Map:UpdateGroup (plX, plY)
 				end			
 			end			
 --			pY = pY + (((lvl - 1) * 668) / 256)	
-			pY = pY + (lvl - 1) * 100
+			if self.Cave then
+				pX, pY = self:CaveToZone (pX, pY)
+			else
+				pY = pY + (lvl - 1) * 100
+			end
 		end		
 		if (pX ~= 0 or pY ~= 0) and not UnitIsUnit (unit, "player") then
 
@@ -6067,6 +6073,12 @@ function Nx.Map:MoveZoneTiles (cont, zone, frms, alpha, level)
 	local zname, zx, zy, zw, zh = self:GetWorldZoneInfo (cont, zone)
 	if not zx then
 		return
+	end
+	if self.Cave and frms == self.TileFrms then
+		zx = zx + zw * self.Cave.X / 100
+		zy = zy + zh * self.Cave.Y / 100
+		zw = zw * self.Cave.W / 100
+		zh = zh * self.Cave.H / 100
 	end
 
 --	Nx.prt ("MapZ %f, %f", zx, zy)
@@ -8441,6 +8453,8 @@ function Nx.Map:InitTables()
 				wi[1] = area[1]				-- Scale
 				wi[2] = area[2]				-- X
 				wi[3] = area[3]				-- Y
+				wi.RawX = area[2]			-- Without the position offset
+				wi.RawY = area[3]
 
 				if wi.XOff then	-- Had pos offset?
 					wi[2] = wi[2] + wi.XOff	-- X
@@ -9185,6 +9199,100 @@ function Nx.Map:IsScenario(mapId)
 		end
 	end	
 	return false
+end
+
+---------------------------------------------------------------------------------------
+-- Caves with a map of their own (micro dungeons). The game gives our position on the map of
+-- the cave, but all the data (quests, targets) is on the map of the zone. So the cave is
+-- drawn at its real place on the zone, and the positions are converted to the zone.
+-- Returns the place of the cave on the zone map in percent, or nil
+
+function Nx.Map:FindCave (mapId)
+
+	local _, _, _, isMicro, microName = GetMapInfo()
+	if not isMicro or not mapId or mapId ~= self:GetRealMapId() then
+		return
+	end
+	local winfo = self.MapWorldInfo[mapId]
+	if not winfo or not winfo[1] or not winfo[4] or self:IsInstanceMap (mapId) or self:IsBattleGroundMap (mapId) then
+		return
+	end
+
+	local level, x1, y1, x2, y2 = GetCurrentMapDungeonLevel()
+	local key = format ("%s %s %s", mapId, microName or "", level or 0)
+	if self.CaveKey == key then
+		return self.CaveFound
+	end
+	self.CaveKey = key
+	self.CaveFound = nil
+
+	if not x1 or not y1 or not x2 or not y2 or x1 == x2 or y1 == y2 then
+		return
+	end
+
+	-- The zone in yards: from its scale and origin (world / 5)
+	local scale = winfo[1]
+	local zw = scale * 500
+	local zx, zy = winfo.RawX and winfo.RawX * 5, winfo.RawY and winfo.RawY * 5
+	if not zx then
+		local _, l, t, r, b = GetCurrentMapZone()
+		if not l or not t or not r or not b or l == r or abs (abs (l - r) - zw) > zw * .02 then
+			return
+		end
+		zx = min (-l, -r)
+		zy = min (-t, -b)
+	end
+
+	local c = {}
+	c.X = (min (-x1, -x2) - zx) / zw * 100
+	c.Y = (min (-y1, -y2) - zy) / zw * 150
+	c.W = abs (x1 - x2) / zw * 100
+	c.H = abs (y1 - y2) / zw * 150
+	if c.X < -20 or c.Y < -20 or c.X + c.W > 120 or c.Y + c.H > 120 or c.W > 70 then
+		return			-- Not a place on this zone
+	end
+	self.CaveFound = c
+	return c
+end
+
+-- Go in or out of a cave: keep the size of the cave map on the screen as it was
+
+function Nx.Map:UpdateCave (mapId)
+
+	local cave = self:FindCave (mapId)
+	if cave == self.Cave then
+		return
+	end
+	self:LeaveCave()
+	self.Cave = cave
+	self.CaveRatio = cave and 100 / cave.W
+	if cave then
+		self.Scale = self.Scale * self.CaveRatio
+		self.RealScale = self.RealScale * self.CaveRatio
+	end
+	self.StepTime = 10
+end
+
+function Nx.Map:LeaveCave()
+
+	if self.Cave then
+		self.Scale = self.Scale / self.CaveRatio
+		self.RealScale = self.RealScale / self.CaveRatio
+		self.Cave = nil
+		self.CaveRatio = nil
+		self.StepTime = 10
+	end
+end
+
+-- Percent on the map of the cave -> percent on the map of the zone
+
+function Nx.Map:CaveToZone (x, y)
+
+	local c = self.Cave
+	if c then
+		return c.X + x * c.W / 100, c.Y + y * c.H / 100
+	end
+	return x, y
 end
 
 function Nx.Map:GCMI_OVERRIDE(mapId)

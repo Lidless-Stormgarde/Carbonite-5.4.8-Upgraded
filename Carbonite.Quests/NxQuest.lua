@@ -3633,6 +3633,9 @@ end
 
 function Nx.Quest:ScanBlizzQuestDataZone()	
 
+	if select (4, GetMapInfo()) then		-- Map of a cave: its points are not on the map of the zone
+		return
+	end
 	local num = QuestMapUpdateAllQuests()		-- Blizz calls these in this order	
 	if num > 0 then
 	    	    
@@ -8083,8 +8086,17 @@ function Nx.Quest.Watch:Open()
 	self.ButATarget = Nx.Button:Create (self.ButMenu.Frm, "QuestWatchATrack", nil, nil, 56, 0, "CENTER", 1, 1, func, self)
 
 	local function func (self, but)
-		Nx.Map:SetShowQuestGivers (but:GetState())
+		local state = but:GetState()
+		if state == 3 then			-- Daily only: just from the menu of the map, it hides nearly everything
+			state = 1
+			but:SetState (state)
+		end
+		Nx.Map:SetShowQuestGivers (state)
 	end
+	if Nx.db.char.Map.ShowQuestGivers == 3 and not Nx.db.char.Map.GiversChecked then	-- Got there by a click: back to all, once
+		Nx.db.char.Map.ShowQuestGivers = 2
+	end
+	Nx.db.char.Map.GiversChecked = true
 	self.ButQGivers = Nx.Button:Create (self.ButMenu.Frm, "QuestWatchGivers", nil, nil, 68, 0, "CENTER", 1, 1, func, self)
 	self.ButQGivers:SetState (Nx.db.char.Map.ShowQuestGivers)
 
