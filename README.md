@@ -1,1 +1,93 @@
-# Carbonite-5.4.8-Upgraded
+# Carbonite 5.4.8 Upgraded
+
+Carbonite (map, quests, guide, notes, warehouse) for Mists of Pandaria 5.4.8, upgraded for the **Stormgarde** private server. It is based on Carbonite 5.4.2 alpha 5 by Rythal and adds quest givers on the map, quest chains and the missing Pandaria quest data. (The WotLK 3.3.5a version lives at [Lidless-Grimfall](https://github.com/Lidless-Grimfall).)
+
+Everything that is needed is in this repository:
+
+| Folder | What it is |
+| --- | --- |
+| `Carbonite` | The map and the core. **Required** by all the others. |
+| `Carbonite.Quests` | Quest log, watch list, quest givers. **Required** for everything listed under "What is new". |
+| `Carbonite.Info` | Info bars |
+| `Carbonite.Items` | Item data, loaded only when needed |
+| `Carbonite.Notes` | Notes and favorites on the map |
+| `Carbonite.Notes.Sample` | Sample addon for Notes (candy buckets). Needs `Carbonite.Notes`. |
+| `Carbonite.Social` | Friends, guild, punks |
+| `Carbonite.Transfer` | Moves Warehouse data between accounts |
+| `Carbonite.Warehouse` | Items of your characters |
+| `Carbonite.Weekly` | Weekly tasks |
+
+## Installation
+
+1. Exit the game. If you already have Carbonite, delete its old folders (or move them somewhere else). Your settings are kept, they are in the `WTF` folder.
+2. Copy the `Carbonite...` folders into `Interface\AddOns\`. In a zip downloaded from GitHub they are inside the `Carbonite-5.4.8-Upgraded-main` folder: copy the folders in it, not the outer one.
+3. Start the game and make sure `Carbonite` and `Carbonite Quest` are **enabled** in the AddOns list.
+
+## What is new
+
+### Quest givers on the map
+| Icon | Meaning |
+| --- | --- |
+| Green **!** | The NPC has a quest for you according to the database |
+| Blue **!** | Daily quest |
+| Yellow **?** | A quest of yours can be turned in here |
+| Blue **?** | A finished daily can be turned in here |
+
+- Turn them on or off with the button of the Watch List, or right click on the map → **Show...** → **Show Quest Givers** / **Show Daily Quest Givers Only**.
+- The **!** goes away when the quest is in your log or done, and while a quest can be turned in at the same NPC. If an earlier step of a chain is in your log, the later steps do not keep the **!** either.
+- "Report to..." quests, which have no objective, count as ready to turn in.
+- The **!** is as big as the **?** and does not grow when you zoom in.
+- **Learned quest givers**: when you open a quest at an NPC that the database does not know, the addon remembers it.
+
+The **!** is green on purpose: it comes from a database, so a quest can be shown that the game does not offer you yet (a hidden requirement, for example). What you see above the NPC is always right.
+
+Quests too low or too high for you are hidden by the level filter in the Carbonite options. Set it as you like.
+
+### Quest Info and quest chains
+A window with the details of the quest and its whole chain, showing which steps are done, in your log or still ahead. Open it with a right click on:
+- a quest giver icon → **Quest Info (click a quest)...**
+- a quest in the Watch List or in the quest log list → **Quest Info, Chain...**
+
+### Quest Completion
+Right click on a quest giver icon → **Quest Completion...** marks a quest done by hand. It asks before it changes anything and tells how many earlier steps of the chain will be marked too. Quests that are completed according to the server cannot be unmarked.
+
+### Quest data for level 86-90
+The original file was empty. 1769 Pandaria quests were added, 1418 of them with a quest giver.
+
+### Fixes of the original
+- Marking the earlier steps of a chain marked wrong quests as done. Old wrong marks are repaired once after login, from the server's list.
+- The turn-in place of a quest was always overwritten and the name of the NPC was lost.
+
+## Chat commands
+
+| Command | Action |
+| --- | --- |
+| `/carb` | List of the Carbonite commands |
+| `/carb options` | Open the options |
+| `/way` | Set a waypoint on the map |
+
+## Tested
+
+Played on Stormgarde with a low level character. The level 86-90 quests, the learned quest givers and the confirmation window were tested in simulation only; reports are welcome. The other modules are unchanged.
+
+An icon can be a yard or two away from the NPC: that is the precision of the database.
+
+## Changed files
+
+Changed in December 2026: `Carbonite/NxMap.lua`, `Carbonite/NxMapGuide.lua`, `Carbonite.Quests/NxQuest.lua`, `Carbonite.Quests/Carbonite.Quests.toc`, `Carbonite.Quests/Data/QuestNPC.lua`, `Carbonite.Quests/Data/Quests86-90.lua`.
+New: `Carbonite.Quests/NxQuestGivers.lua`, `Carbonite/Gfx/Map/IconExclaimG.tga`, `Carbonite/Gfx/Map/IconQuestionB.tga`.
+
+## Credits
+
+- **Carbonite**: Carbon Based Creations, LLC
+- Mists of Pandaria version: **Rythal**
+- Level 86-90 quest data: [IrcDirk/Carbonite](https://github.com/IrcDirk/Carbonite)
+- Grimfall and Stormgarde editions: **Lidless**
+
+## License
+
+GNU General Public License v3 or later, see [LICENSE](LICENSE) and `Carbonite/Docs/CarboniteReadMe.txt`. Carbonite is a trademark of Carbon Based Creations, LLC.
+
+## Feedback
+
+Bugs, ideas and questions: please open an **issue** in this repository.
