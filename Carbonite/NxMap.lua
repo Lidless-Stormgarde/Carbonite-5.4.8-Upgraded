@@ -3862,7 +3862,7 @@ function Nx.Map.OnUpdate (this, elapsed)	--V4 this
 			local x, y = map:GetZonePos (map.MapId, wx, wy)			
 			x = floor (x * 10) / 10	-- Chop fraction to tenths
 			y = floor (y * 10) / 10
-			local dist = ((wx - map.PlyrX) ^ 2 + (wy - map.PlyrY) ^ 2) ^ .5 * 4.575
+			local dist = ((wx - map.PlyrX) ^ 2 + (wy - map.PlyrY) ^ 2) ^ .5 * map:YardsPerUnit (wx, wy)
 
 			cursorLocXY = format ("|cff80b080%.1f %.1f %.0f yds", x, y, dist)
 			cursorLocStr = cursorLocXY
@@ -3894,7 +3894,7 @@ function Nx.Map.OnUpdate (this, elapsed)	--V4 this
 						rid = Nx.Map.MapWorldInfo[rid].EntryMId
 					end					
 					if map:IsInstanceMap(rid) then
-					  map.Scale = 120					  
+					  map.Scale = map:InstanceScale()
 					else
 					  map.Scale = map.RealScale					  
 					end
@@ -4241,6 +4241,10 @@ function Nx.Map:Update (elapsed)
 
 	-- Real map switch
 
+	if rid == 9000 then
+		self:LearnInstance()
+	end
+
 	if self.RMapId ~= rid then
 		self:LeaveCave()
 		if rid ~= 9000 then
@@ -4258,6 +4262,16 @@ function Nx.Map:Update (elapsed)
 			self:SwitchRealMap (rid)
 		end
 		self.Scale = self.RealScale
+		if self.InstMapId and self.InstMapId == rid then
+			self:FitInstance()
+		end
+	elseif self:IsInstanceMap (rid) and not Map.InstanceInfo[rid] and Nx.IdToAId[rid]
+			and GetTime() > (self.InstRetry or 0) then
+		self.InstRetry = GetTime() + 2
+		self:SetInstanceMap (rid)
+		if self.InstMapId then
+			self:FitInstance()
+		end
 	end
 
 	self:UpdateCave (mapId)
@@ -4390,6 +4404,14 @@ function Nx.Map:Update (elapsed)
 			if self.CurOpts.NXPlyrFollow then
 
 				local scOn = self.LOpts.NXAutoScaleOn		--self.GOpts["MapFollowChangeScale"]
+				if self.InstanceId and self.InstMapId then
+					-- A target or our corpse outside would pull the view off the instance
+					local tr = self.Tracking[1]
+					scOn = scOn and tr and self:IsInInstView (tr.TargetMX, tr.TargetMY)
+					if plZX == 0 and plZY == 0 then
+						self:FitInstance()
+					end
+				end
 
 				if plZX ~= 0 or plZY ~= 0 then
 
@@ -4547,6 +4569,10 @@ function Nx.Map:Update (elapsed)
 	self:UpdateWorldMap()
 
 	self:DrawContinentsPOIs()
+
+	if self.DrawBosses then		-- Carbonite.Quests
+		self:DrawBosses()
+	end
 
 	if Nx.db.profile.Map.ShowTrail then
 		self:UpdatePlyrHistory()
@@ -4976,6 +5002,9 @@ function Nx.Map:GetInstanceMapTextures(mapId)
     if areaId then
         SetMapByID(areaId)
         local mapName = GetMapInfo();
+        if not mapName then		-- Not loaded yet, try later
+            return
+        end
         local levels, first = GetNumDungeonMapLevels() 
         local useTerrainMap = DungeonUsesTerrainMap()
 		if (areaId == 824) then
@@ -4999,6 +5028,112 @@ function Nx.Map:GetInstanceMapTextures(mapId)
             Nx.Map.InstanceInfo[mapId][(i-first)*3+3] = fileName			
         end
     end    
+end
+
+--------
+-- The server can call an instance by another name than our data ("The Wailing Caverns").
+-- A name found once is remembered.
+
+function Nx.Map:FindMapName (name)
+
+	local ids = Nx.MapNameToId
+	if not name or name == "" or ids[name] then
+		return ids[name or ""]
+	end
+	local id = ids[gsub (name, "^The ", "")] or ids["The " .. name]
+	if not id and IsInInstance() then
+		local iname = GetInstanceInfo()
+		id = iname and (ids[iname] or ids[gsub (iname, "^The ", "")] or ids["The " .. iname])
+	end
+	if id then
+		ids[name] = id
+	end
+	return id
+end
+
+-- In an instance with an unknown name: ask the game's own map which one it is
+
+function Nx.Map:LearnInstance()
+
+	if not IsInInstance() or WorldMapFrame:IsShown() or GetTime() < (self.LearnTime or 0) then
+		return
+	end
+	self.LearnTime = GetTime() + 3
+	SetMapToCurrentZone()
+	local id = Nx.AIdToId[GetCurrentMapAreaID()]
+	local name = GetRealZoneText()
+	if id and id > 10000 and name and name ~= "" then
+		Nx.MapNameToId[name] = id
+	end
+end
+
+-- The area before the entrance can have the name of the instance (Wailing Caverns).
+-- We are in the instance only if the game says so, else it is the zone of the entrance.
+
+function Nx.Map:OutsideMapId (mapId)
+	if mapId > 10000 and not IsInInstance() then
+		local winfo = self.MapWorldInfo[mapId]
+		return winfo and winfo.EntryMId or mapId
+	end
+	return mapId
+end
+
+-- Is a world position on the shown instance map?
+
+function Nx.Map:IsInInstView (x, y)
+	return x and y and self.InstMapWX1 and x >= self.InstMapWX1 and x <= self.InstMapWX2
+		and y >= self.InstMapWY1 and y <= self.InstMapWY2 or false
+end
+
+-- Yards in one world unit. An instance is drawn much smaller than it is, so there it comes
+-- from the real width of the floor, for a position on the instance map.
+
+function Nx.Map:YardsPerUnit (x, y)
+
+	if not self.InstanceId or not self.InstMapId or not self:IsInInstView (x, y) then
+		return 4.575
+	end
+	local widths = Nx.Map.InstWidths or {}
+	Nx.Map.InstWidths = widths
+	if GetCurrentMapAreaID() == Nx.IdToAId[self.InstMapId] then
+		local level, x1, y1, x2, y2 = GetCurrentMapDungeonLevel()
+		if x1 and x2 and x1 ~= x2 then
+			widths[self.InstMapId] = abs (x1 - x2)
+		elseif not widths[self.InstMapId] then
+			local _, l, t, r = GetCurrentMapZone()
+			if l and r and l ~= r then
+				widths[self.InstMapId] = abs (l - r)
+			end
+		end
+	end
+	local width = widths[self.InstMapId]
+	return width and width / (1002 / 256) or 4.575
+end
+
+-- Seen from inside at the size of the instance, the things of the zone around the entrance
+-- would lie on the instance map
+
+function Nx.Map:IsOtherZoneHidden (mapId)
+	return self.InstanceId and self.InstMapId and mapId ~= self.InstMapId and self.ScaleDraw > 30
+end
+
+-- Scale to have one floor of the instance in the window
+
+function Nx.Map:InstanceScale()
+	local fit = min (self.MapW / (1002 / 256), self.MapH / (668 / 256)) * .97
+	return max (fit, 120)
+end
+
+-- Show the whole floor we are on
+
+function Nx.Map:FitInstance()
+	if not self.InstMapWX1 or (self.MapW or 0) <= 0 or (self.MapH or 0) <= 0 then
+		return
+	end
+	local floors = max (#self.InstMapInfo / 3, 1)
+	local lvl = min (max (GetCurrentMapDungeonLevel(), 1), floors)
+	self:Move (self.InstMapWX1 + 1002 / 512, self.InstMapWY1 + 668 / 256 * (lvl - .5),
+		min (self.MapW / (1002 / 256), self.MapH / (668 / 256)) * .97, 1)
 end
 
 --------
@@ -5578,9 +5713,10 @@ function Nx.Map:UpdateTargets()
 
 	local x = tar.TargetMX - self.PlyrX
 	local y = tar.TargetMY - self.PlyrY
-	local distYd = (x * x + y * y) ^ .5 * 4.575
+	local ypu = self:YardsPerUnit (tar.TargetMX, tar.TargetMY)
+	local distYd = (x * x + y * y) ^ .5 * ypu
 
-	if distYd < (tar.Radius or 7) * self.BaseScale then
+	if distYd < (tar.Radius or 7) * (ypu == 4.575 and self.BaseScale or 1) then
 
 		if tar.TargetType ~= "Q" then	-- Not for quest, so clear
 
@@ -5684,7 +5820,8 @@ function Nx.Map:DrawTracking (srcX, srcY, dstX, dstY, tex, mode, name)
 	local y = dstY - srcY
 
 	local dist = (x * x + y * y) ^ .5
-	self.TrackDistYd = dist * 4.575
+	local ypu = self:YardsPerUnit (dstX, dstY)
+	self.TrackDistYd = dist * ypu
 
 	if tex ~= false then
 
@@ -5695,7 +5832,7 @@ function Nx.Map:DrawTracking (srcX, srcY, dstX, dstY, tex, mode, name)
 
 		local s = name or self.TrackName
 
-		f.NxTip = format ("%s\n%d yds", s, dist * 4.575)
+		f.NxTip = format ("%s\n%d yds", s, dist * ypu)
 
 		f.texture:SetTexture (tex or "Interface\\AddOns\\Carbonite\\Gfx\\Map\\IconWayTarget")
 	end
@@ -7925,10 +8062,15 @@ function Nx.Map:IconOnMouseDown (button)
 
 					map:GMenuOpen (this.NXData, typ)
 
+				elseif i == 4 then				-- Boss
+					map:OpenBossMenu (this.NXData)
+
 				elseif i == 9 then				-- Quest
 
 					Nx.Quest:IconOnMouseDown (this)
 				end
+			else
+				map.OnMouseDown (map.Frm, button)	-- No menu of its own: the menu of the map
 			end
 
 		else
@@ -8739,7 +8881,7 @@ end
 -- Get the real player location map id without map level calculation
 
 function Nx.Map:GetRealBaseMapId()
-	return Nx.MapNameToId[GetRealZoneText()] or 9000
+	return self:OutsideMapId (self:FindMapName (GetRealZoneText()) or 9000)
 end
 
 --------
@@ -8767,7 +8909,7 @@ function Nx.Map:GetRealMapId()
 	if zName == "Shrine of Two Moons" then zName = "Vale of Eternal Blossoms" end	
 	if zName == "Hall of Blackhand" then zName = "Blackrock Spire" end	
 	if zName == "Proving Grounds" then zName = "Arena of Annihilation" end
-	local mapId = Nx.MapNameToId[zName] or 9000		
+	local mapId = self:OutsideMapId (self:FindMapName (zName) or 9000)
 	if GetCurrentMapAreaID() == 874 then
 		return 12874
 	end	
@@ -9081,6 +9223,13 @@ end
 function Nx.Map:CenterMap (mapId, scale)
 
 	mapId = mapId or self.MapId
+
+	if self.InstanceId and self.InstMapId then		-- Inside: the whole floor
+		self.MapW = self.Frm:GetWidth() - self.PadX * 2
+		self.MapH = self.Frm:GetHeight() - self.TitleH
+		self:FitInstance()
+		return
+	end
 
 --[[ -- Map capture
 	if 1 then

@@ -71,6 +71,16 @@ The Lost Isles and Gilneas were empty: their quests were stored under a map numb
 ### Caves
 In a cave that has its own map there were no quest givers, and the targets were in the wrong place. Now the cave is drawn at its real place in the zone, so everything is where it should be, and the distances are right too. The coordinates of Carbonite are those of the zone there. A quest giver on the surface above the cave can also appear: the database does not know the height.
 
+### Instances
+The original showed no map in some instances (Wailing Caverns, for example), because the server calls them by another name. Now:
+- Every instance that has a map in the game has it in Carbonite too. On entry, and on the big map, you see the whole floor.
+- **Bosses** are on the map with their picture. A killed one is gray with a check mark. Right click → **Goto** or **Mark as killed / alive**. The marks are cleared when the instance is reset, when your group breaks up, or when you have not been there for half an hour (raids: a week).
+- A quest that asks for a boss points to the place where the game's own map has it, not to the place in the database, which was sometimes wrong. The addon learns the bosses of an instance when you are in it for the first time.
+- Distances are in real yards.
+- Quests of the zone outside are not drawn over the instance map, and a target outside does not pull the view away.
+
+Other targets in instances (items to collect, normal enemies) still come from the database.
+
 ### The game's own quest points
 For the quests in your log, in the zone you are in, the addon compares its data with the point on the default map. If they are far from each other, it uses the point of the game.
 
@@ -95,7 +105,7 @@ The four dots at the top are gray when they are off, and their tooltip says if t
 
 ## Tested
 
-Played on Stormgarde with low level characters. The level 86-90 quests, the learned quest givers and the confirmation window were tested in simulation only; reports are welcome. The other modules are unchanged.
+Played on Stormgarde with low level characters. Of the instances, the map and the quest targets were seen in Wailing Caverns; the pictures and the marks of the bosses were tested in simulation only. The level 86-90 quests, the learned quest givers and the confirmation window were tested in simulation only; reports are welcome. The other modules are unchanged.
 
 An icon can be a yard or two away from the NPC: that is the precision of the database.
 

@@ -1125,6 +1125,268 @@ function Quest:CheckPlates()
 	end
 end
 
+---------------------------------------------------------------------------------------
+-- Bosses as quest targets. Our data has wrong places for some, and another order of the
+-- objectives than the server. The game's own map knows where the bosses are.
+-- Kept in Nx.qdb.global.BossSpots[area id][name] = "x|y"
+
+local bossRead = {}
+
+function Quest:ReadBossSpots()
+
+	local map = Nx.Map:GetMap (1)
+	local rid = map and map.RMapId
+	local aid = GetCurrentMapAreaID()
+	if not EJ_GetMapEncounter or not IsInInstance() or not rid or not Nx.Map:IsInstanceMap (rid) or Nx.IdToAId[rid] ~= aid then
+		return
+	end
+	local level = max (GetCurrentMapDungeonLevel() or 1, 1)
+	local key = aid .. " " .. level
+	if bossRead[key] then
+		return
+	end
+	local all = Nx.qdb.global.BossSpots or {}
+	Nx.qdb.global.BossSpots = all
+	for i = 1, 30 do
+		local x, y, _, name, _, encounter = EJ_GetMapEncounter (i)
+		if not name then
+			break
+		end
+		if x and y and (x ~= 0 or y ~= 0) then
+			all[aid] = all[aid] or {}
+			-- its y goes up from the bottom; the floors are below each other
+			all[aid][name] = format ("%.2f|%.2f", x * 100, (1 - y) * 100 + (level - 1) * 100)
+			bossRead[key] = true
+			if encounter then
+				local info = Nx.qdb.global.BossInfo or {}
+				Nx.qdb.global.BossInfo = info
+				local _, creature, _, display = EJ_GetCreatureInfo (1, encounter)
+				info[name] = { Face = display, Creature = creature }
+			end
+		end
+	end
+end
+
+function Quest:FixBossTargets()
+
+	local all = Nx.qdb.global.BossSpots
+	if not all or not next (all) then
+		return
+	end
+	local map = Nx.Map:GetMap (1)
+	local here = IsInInstance() and map and Nx.IdToAId[map.RMapId or 0]
+	local changed
+
+	for qi = 1, GetNumQuestLogEntries() do
+		local _, _, _, _, isHeader, _, _, _, id = GetQuestLogTitle (qi)
+		local quest = not isHeader and id and Nx.Quests[id]
+		local objs = type (quest) == "table" and (quest["Objectives"] or {})
+		if objs then
+			local zones = {}
+			for _, obj in pairs (objs) do
+				local _, zone = Nx.Split ("|", type (obj) == "table" and obj[1] or type (obj) == "string" and obj or "")
+				zones[tonumber (zone) or 0] = true
+			end
+			for i = 1, GetNumQuestLeaderBoards (qi) do
+				local text = GetQuestLogLeaderBoard (i, qi)
+				if text and (i == 1 or objs[i - 1]) then
+					for aid, spots in pairs (all) do
+						if zones[aid] or aid == here then
+							for name, pos in pairs (spots) do
+								if strfind (text, name, 1, true) then
+									local str = format ("|%s|32|%s|6|6", aid, pos)
+									if type (objs[i]) ~= "table" or objs[i][1] ~= str or objs[i][2] then
+										objs[i] = { str }
+										quest["Objectives"] = objs
+										changed = true
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	if changed then
+		Nx.Quest.Watch:Update()
+	end
+end
+
+---------------------------------------------------------------------------------------
+-- The bosses on the instance map, with a mark on the killed ones.
+-- Nx.qdb.char.BossKills[area id] = { At = time we were there, K = { [name] = true } }
+
+local function BossKills (aid, make)
+	local all = Nx.qdb.char.BossKills
+	if not all then
+		all = {}
+		Nx.qdb.char.BossKills = all
+	end
+	if make and not all[aid] then
+		all[aid] = { At = time(), K = {} }
+	end
+	return all[aid]
+end
+
+local function ClearKills()
+	if Nx.qdb.char then
+		Nx.qdb.char.BossKills = nil
+	end
+end
+
+-- An empty dungeon resets in half an hour, a raid once a week
+
+function Quest:AgeBossKills()
+	local map = Nx.Map:GetMap (1)
+	local inside, typ = IsInInstance()
+	local aid = inside and map and Nx.IdToAId[map.RMapId or 0]
+	local e = aid and BossKills (aid)
+	if e then
+		if time() - e.At > (typ == "raid" and 7 * 86400 or 1800) then
+			Nx.qdb.char.BossKills[aid] = nil
+		else
+			e.At = time()
+		end
+	end
+end
+
+function Nx.Map:DrawBosses()
+
+	local frms = self.BossFrms or {}
+	self.BossFrms = frms
+	for _, f in ipairs (frms) do
+		f.Used = nil
+	end
+
+	local aid = self.InstMapId and Nx.IdToAId[self.InstMapId]
+	local spots = aid and Nx.qdb and Nx.qdb.global and Nx.qdb.global.BossSpots and Nx.qdb.global.BossSpots[aid]
+	if spots and self.ScaleDraw > 30 then
+
+		local kills = BossKills (aid)
+		local infos = Nx.qdb.global.BossInfo or {}
+		local n = 0
+		for name, pos in pairs (spots) do
+			n = n + 1
+			local f = frms[n]
+			if not f then
+				f = CreateFrame ("Frame", nil, self.Frm)
+				frms[n] = f
+				f.NxMap = self
+				f:SetScript ("OnMouseDown", self.IconOnMouseDown)
+				f:SetScript ("OnMouseUp", self.IconOnMouseUp)
+				f:SetScript ("OnEnter", self.IconOnEnter)
+				f:SetScript ("OnLeave", self.IconOnLeave)
+				f:SetScript ("OnHide", self.IconOnLeave)
+				f:EnableMouse (true)
+				f.texture = f:CreateTexture (nil, "ARTWORK")
+				f.texture:SetAllPoints (f)
+				f.Check = f:CreateTexture (nil, "OVERLAY")
+				f.Check:SetTexture ("Interface\\RAIDFRAME\\ReadyCheck-Ready")
+				f.Check:SetWidth (14)
+				f.Check:SetHeight (14)
+				f.Check:SetPoint ("BOTTOMRIGHT", 4, -4)
+			end
+			local face = infos[name] and infos[name].Face
+			if f.Boss ~= name or (f.FaceTime or 0) < GetTime() then		-- The picture may load late
+				f.Boss = name
+				f.FaceTime = GetTime() + 5
+				if face and face ~= 0 then
+					SetPortraitTexture (f.texture, face)
+				else
+					f.texture:SetTexture ("Interface\\TargetingFrame\\UI-TargetingFrame-Skull")
+				end
+			end
+			local killed = kills and kills.K[name]
+			f.texture:SetDesaturated (killed)
+			f.texture:SetVertexColor (1, 1, 1, killed and .6 or 1)
+			if killed then
+				f.Check:Show()
+			else
+				f.Check:Hide()
+			end
+			local x, y = Nx.Split ("|", pos)
+			local wx, wy = self:GetWorldPos (self.InstMapId, tonumber (x), tonumber (y))
+			f:SetFrameLevel (self.Level + 3)
+			f.NXType = 4000
+			f.NXData = { Name = name, X = wx, Y = wy, AId = aid }
+			f.NxTip = killed and name .. "\n|cff80ff80Killed" or name
+			f.Used = self:ClipFrameW (f, wx, wy, 24, 24, 0)
+		end
+	end
+
+	for _, f in ipairs (frms) do
+		if not f.Used then
+			f:Hide()
+		end
+	end
+end
+
+function Nx.Map:OpenBossMenu (boss)
+
+	if not boss then
+		return
+	end
+	self.MenuBoss = boss
+	if not self.BossMenu then
+		local menu = Nx.Menu:Create (self.Frm)
+		self.BossMenu = menu
+		menu:AddItem (0, "Goto", function()
+			local b = self.MenuBoss
+			if Nx.Quest.Watch then
+				Nx.Quest.Watch:ClearAutoTarget()
+			end
+			self:SetTarget ("Goto", b.X, b.Y, b.X, b.Y, false, 0, b.Name)
+		end)
+		self.BossMenuKill = menu:AddItem (0, "Mark as killed", function()
+			local b = self.MenuBoss
+			local e = BossKills (b.AId, true)
+			e.K[b.Name] = not e.K[b.Name] or nil
+		end)
+	end
+	local e = BossKills (boss.AId)
+	self.BossMenuKill:SetText (e and e.K[boss.Name] and "Mark as alive" or "Mark as killed")
+	self.BossMenu:Open()
+end
+
+do
+	local reset = INSTANCE_RESET_SUCCESS and "^" .. gsub (gsub (INSTANCE_RESET_SUCCESS, "([%.%-%(%)])", "%%%1"), "%%s", ".+") .. "$"
+	local grouped
+	local f = CreateFrame ("Frame")
+	f:RegisterEvent ("COMBAT_LOG_EVENT_UNFILTERED")
+	f:RegisterEvent ("CHAT_MSG_SYSTEM")
+	f:RegisterEvent ("GROUP_ROSTER_UPDATE")
+	f:RegisterEvent ("PLAYER_ENTERING_WORLD")
+	f:SetScript ("OnEvent", function (self, event, arg1, what, _, _, _, _, _, _, dead)
+		if not (Nx.qdb and Nx.qdb.char and Nx.qdb.global) then
+			return
+		end
+		if event == "COMBAT_LOG_EVENT_UNFILTERED" then
+			if what ~= "UNIT_DIED" or not dead or not Nx.qdb.global.BossSpots or not IsInInstance() then
+				return
+			end
+			local map = Nx.Map:GetMap (1)
+			local aid = map and Nx.IdToAId[map.RMapId or 0]
+			local infos = Nx.qdb.global.BossInfo or {}
+			for name in pairs (aid and Nx.qdb.global.BossSpots[aid] or {}) do
+				if dead == name or infos[name] and dead == infos[name].Creature then
+					BossKills (aid, true).K[name] = true
+				end
+			end
+		elseif event == "CHAT_MSG_SYSTEM" then
+			if reset and type (arg1) == "string" and strfind (arg1, reset) then
+				ClearKills()
+			end
+		else
+			local now = IsInGroup()
+			if grouped and not now then		-- The next group gets a new instance
+				ClearKills()
+			end
+			grouped = now
+		end
+	end)
+end
+
 local live = CreateFrame ("Frame")
 local tick = 0
 live:SetScript ("OnUpdate", function (self, elapsed)
@@ -1141,5 +1403,10 @@ live:SetScript ("OnUpdate", function (self, elapsed)
 	tick = tick + 1
 	if tick % 3 == 0 then
 		Quest:CheckPlates()
+	end
+	if tick % 10 == 0 and Nx.QInit then
+		Quest:ReadBossSpots()
+		Quest:FixBossTargets()
+		Quest:AgeBossKills()
 	end
 end)

@@ -7210,7 +7210,7 @@ function Nx.Quest:UpdateIcons (map)
 			local endName, zone, x, y = Quest:GetSEPos (obj)
 			local mapId = Map.NxzoneToMapId[zone]
 
-			if mapId then
+			if mapId and not map:IsOtherZoneHidden (mapId) then
 
 				local wx, wy = map:GetWorldPos (mapId, x, y)
 				local f = map:GetIconStatic (4)
@@ -7283,7 +7283,7 @@ function Nx.Quest:UpdateIcons (map)
 				local startName, zone, x, y = Quest:GetSEPos (quest["Start"])
 				local mapId = Map.NxzoneToMapId[zone]
 
-				if mapId then
+				if mapId and not map:IsOtherZoneHidden (mapId) then
 
 					local wx, wy = map:GetWorldPos (mapId, x, y)
 					local f = map:GetIconStatic (4)
@@ -7306,7 +7306,7 @@ function Nx.Quest:UpdateIcons (map)
 			local endName, zone, x, y = Quest:GetSEPos (obj)
 			local mapId = Map.NxzoneToMapId[zone]
 
-			if mapId and (not cur or not Quest:IsReady (cur)) then		-- Ready ones are drawn above
+			if mapId and not map:IsOtherZoneHidden (mapId) and (not cur or not Quest:IsReady (cur)) then		-- Ready ones are drawn above
 
 				local wx, wy = map:GetWorldPos (mapId, x, y)
 				local f = map:GetIconStatic (4)
@@ -7358,7 +7358,7 @@ function Nx.Quest:UpdateIcons (map)
 --						Nx.prt ("Nxzone error %s %s", objName, objZone)
 						break
 					end
-					if bit.band (mask, bit.lshift (1, n)) > 0 then
+					if bit.band (mask, bit.lshift (1, n)) > 0 and not map:IsOtherZoneHidden (mapId) then
 --					Nx.prt ("%s zone %d %s", objName, mapId, loc)
 						local colI = n
 
@@ -8811,7 +8811,8 @@ function Nx.Quest.Watch:UpdateList()
 						end
 
 						if showDist then
-							local d = cur.Distance * 4.575
+							local near = cur.CloseObjI or -1
+							local d = cur.Distance * Nx.Map:GetMap (1):YardsPerUnit (cur["OX"..near], cur["OY"..near])
 
 							if d < 1000 then
 								nameStr = format ("%s |cff808080%d yds", nameStr, d)
