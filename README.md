@@ -111,7 +111,7 @@ The four dots at the top are gray when they are off, and their tooltip says if t
 
 ## Tested
 
-Played on Stormgarde with low level characters. Of the instances, the map and the quest targets were seen in Wailing Caverns; the pictures and the marks of the bosses were tested in simulation only. The quests of The Wandering Isle, the level 86-90 quests, the learned quest givers and the confirmation window were tested in simulation only; reports are welcome. The other modules are unchanged.
+Played on Stormgarde with low level characters, the starting zone of the pandaren included. Of the instances, the map and the quest targets were seen in Wailing Caverns; the pictures and the marks of the bosses were tested in simulation only. The level 86-90 quests, the learned quest givers and the confirmation window were tested in simulation only; reports are welcome. The other modules are unchanged.
 
 An icon can be a yard or two away from the NPC: that is the precision of the database.
 
