@@ -1741,7 +1741,7 @@ local function QuestOptions ()
 end
 
 function CarboniteQuest:OnInitialize()
-	if not Nx.Initialized then
+	if not Nx.Initialized or InCombatLockdown() then		-- In combat the client stops a long script, and it all stays empty: wait
 		CarbQuestInit = Nx:ScheduleTimer(CarboniteQuest.OnInitialize,1)
 		return
 	end	
@@ -2629,6 +2629,7 @@ function Nx.Quest:LoadQuestDB()
 --	enFact = 2
 	local qLoadLevel = UnitLevel ("player") - Nx.qdb.profile.Quest.LevelsToLoad
 	local qMaxLevel = 999
+	local _, plClass = UnitClass ("player")
 
 	local qCnt = 0
 	local maxid = 0
@@ -2642,7 +2643,7 @@ function Nx.Quest:LoadQuestDB()
 		maxid = max (id, maxid)
 
 		local name, side, level = self:Unpack (q["Quest"])
-		if side == enFact or level > 0 and level < qLoadLevel or level > qMaxLevel then
+		if side == enFact or q.Class and q.Class ~= plClass or level > 0 and level < qLoadLevel or level > qMaxLevel then
 			Nx.Quests[mungeId] = nil
 
 		else
@@ -2697,11 +2698,22 @@ function Nx.Quest:LoadQuestDB()
 	end
 
 
+	local byLevel = {}		-- One pass, not one for each level
+
+	for id, q in pairs (Nx.Quests) do
+		local _, _, level = self:Unpack (q["Quest"])
+		if level then
+			byLevel[level] = byLevel[level] or {}
+			tinsert (byLevel[level], id)
+		end
+	end
+
 	for lvl = 0, 90 do
 
 		local grp = {}
 
-		for id, q in pairs (Nx.Quests) do
+		for _, id in ipairs (byLevel[lvl] or {}) do
+			local q = Nx.Quests[id]
 			local name, side, level = self:Unpack (q["Quest"])
 			if level == lvl then
 				if side ~= enFact then

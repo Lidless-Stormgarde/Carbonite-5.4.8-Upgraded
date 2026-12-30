@@ -65,6 +65,12 @@ Right click on a quest giver icon → **Quest Completion...** marks a quest done
 ### Quest data for level 86-90
 The original file was empty. 1769 Pandaria quests were added, 1418 of them with a quest giver.
 
+### Starting zone of the pandaren
+The Wandering Isle had no quests in the database at all. Its 72 quests are added, with quest givers, turn ins, targets and chains. Part of the missing quests comes from the database of [Questie](https://github.com/Questie/QuestieDB).
+
+### Login or reload in combat
+The client stopped the loading of the quests in combat, and no quest was shown until the next reload. Now the Quests and Social modules wait for the end of the combat, and the quests load faster.
+
 ### Starting zones of the goblins and the worgen
 The Lost Isles and Gilneas were empty: their quests were stored under a map number that Carbonite does not know. Now they are on the map.
 
@@ -105,13 +111,13 @@ The four dots at the top are gray when they are off, and their tooltip says if t
 
 ## Tested
 
-Played on Stormgarde with low level characters. Of the instances, the map and the quest targets were seen in Wailing Caverns; the pictures and the marks of the bosses were tested in simulation only. The level 86-90 quests, the learned quest givers and the confirmation window were tested in simulation only; reports are welcome. The other modules are unchanged.
+Played on Stormgarde with low level characters. Of the instances, the map and the quest targets were seen in Wailing Caverns; the pictures and the marks of the bosses were tested in simulation only. The quests of The Wandering Isle, the level 86-90 quests, the learned quest givers and the confirmation window were tested in simulation only; reports are welcome. The other modules are unchanged.
 
 An icon can be a yard or two away from the NPC: that is the precision of the database.
 
 ## Changed files
 
-Changed in December 2026: `Carbonite/NxMap.lua`, `Carbonite/NxMapGuide.lua`, `Carbonite.Quests/NxQuest.lua`, `Carbonite.Quests/Carbonite.Quests.toc`, `Carbonite.Quests/Data/QuestNPC.lua`, `Carbonite.Quests/Data/Quests86-90.lua`, `Carbonite.Quests/Data/Quests1-10.lua`, `Carbonite.Quests/Data/Quests11-20.lua`.
+Changed in December 2026: `Carbonite/NxMap.lua`, `Carbonite/NxMapGuide.lua`, `Carbonite.Quests/NxQuest.lua`, `Carbonite.Quests/Carbonite.Quests.toc`, `Carbonite.Quests/Data/QuestNPC.lua`, `Carbonite.Quests/Data/Quests86-90.lua`, `Carbonite.Quests/Data/Quests1-10.lua`, `Carbonite.Quests/Data/Quests11-20.lua`, `Carbonite.Social/NxSocial.lua`.
 New: `Carbonite.Quests/NxQuestGivers.lua`, `Carbonite/Gfx/Map/IconExclaimG.tga`, `Carbonite/Gfx/Map/IconQuestionB.tga`.
 
 ## Credits
@@ -119,6 +125,7 @@ New: `Carbonite.Quests/NxQuestGivers.lua`, `Carbonite/Gfx/Map/IconExclaimG.tga`,
 - **Carbonite**: Carbon Based Creations, LLC
 - Mists of Pandaria version: **Rythal**
 - Level 86-90 quest data: [IrcDirk/Carbonite](https://github.com/IrcDirk/Carbonite)
+- Part of the missing quests (The Wandering Isle): the database of [Questie](https://github.com/Questie/QuestieDB), used under the GPLv3
 - Grimfall and Stormgarde editions: **Lidless**
 
 ## License

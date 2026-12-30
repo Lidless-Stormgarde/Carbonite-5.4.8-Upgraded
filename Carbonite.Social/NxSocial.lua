@@ -466,7 +466,7 @@ local function socialConfig()
 end
 
 function CarboniteSocial:OnInitialize()
-	if not Nx.Initialized then
+	if not Nx.Initialized or InCombatLockdown() then		-- Its buttons can not be made in combat
 		CarbSocialInit = Nx:ScheduleTimer(CarboniteSocial.OnInitialize,1)
 		return
 	end
