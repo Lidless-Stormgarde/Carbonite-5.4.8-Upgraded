@@ -7232,7 +7232,7 @@ function Nx.Quest:UpdateIcons (map)
 					f.NXType = 9000
 					f.NXData = cur					
 					local qname = Nx.TXTBLUE .. "Quest: " .. cur.Title
-					f.NxTip = format ("%s\nEnd: %s (%.1f %.1f)", qname, endName, x, y)
+					f.NxTip = format ("%s\nEnd: %s (%.1f %.1f)", qname, endName, x, y > 100 and y % 100 or y)
 					if cur.PartyNames then
 						f.NxTip = f.NxTip .. "\n" .. cur.PartyNames
 					end
@@ -7301,7 +7301,7 @@ function Nx.Quest:UpdateIcons (map)
 					local f = map:GetIconStatic (4)
 
 					if map:ClipFrameW (f, wx, wy, navscale, navscale, 0) then
-						f.NxTip = format ("%s\nStart: %s (%.1f %.1f)", qname, startName, x, y)
+						f.NxTip = format ("%s\nStart: %s (%.1f %.1f)", qname, startName, x, y > 100 and y % 100 or y)
 						f.texture:SetTexture ("Interface\\AddOns\\Carbonite\\Gfx\\Map\\IconExclaim")
 					end
 				end
@@ -7327,7 +7327,7 @@ function Nx.Quest:UpdateIcons (map)
 
 					f.NXType = 9000
 					f.NXData = cur
-					f.NxTip = format ("%s\nEnd: %s (%.1f %.1f)", qname, endName, x, y)
+					f.NxTip = format ("%s\nEnd: %s (%.1f %.1f)", qname, endName, x, y > 100 and y % 100 or y)
 					if cur and cur.PartyNames then
 						f.NxTip = f.NxTip .. "\n" .. cur.PartyNames
 					end
@@ -7401,7 +7401,7 @@ function Nx.Quest:UpdateIcons (map)
 							if map:ClipFrameW (f, wx, wy, sz, sz, 0) then
 								f.NXType = 9000 + n
 								f.NXData = cur
-								f.NxTip = format ("%s\nObj: %s (%.1f %.1f)", qname, oname, x, y)
+								f.NxTip = format ("%s\nObj: %s (%.1f %.1f)", qname, oname, x, y > 100 and y % 100 or y)
 								if cur and cur[n + 400] then
 									f.NxTip = f.NxTip .. "\n" .. cur[n + 400]
 								end

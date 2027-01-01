@@ -676,10 +676,217 @@ local function YardsTo (str, zone, x, y, width)
 	return (dx * dx + dy * dy) ^ .5
 end
 
+-- Quest givers that are objects: they have no name plate, so without one they are not "missing"
+
+local THINGS = {
+	["A Dwarven Corpse"] = true,
+	["A Weathered Grave"] = true,
+	["A half-eaten body"] = true,
+	["A. I. D.A. Terminal"] = true,
+	["Abandoned Outhouse"] = true,
+	["Adventure Board"] = true,
+	["Alliance S.E.A.L. Equipment"] = true,
+	["Amberseed"] = true,
+	["Ancient Statue"] = true,
+	["Ancient Tablets"] = true,
+	["Ancient Vortex Runestone"] = true,
+	["Antediluvean Chest"] = true,
+	["Archivum Console"] = true,
+	["Artruis's Phylactery"] = true,
+	["Barrel of Doublerum"] = true,
+	["Base of the Chamberlain"] = true,
+	["Battered Ancient Book"] = true,
+	["Battered Journal"] = true,
+	["Beached Sea Turtle"] = true,
+	["Belnistrasz's Brazier"] = true,
+	["Big Nasty Plunger"] = true,
+	["Black Shield"] = true,
+	["Blood Crystal"] = true,
+	["Bloodsail Correspondence"] = true,
+	["Bounty Board"] = true,
+	["Bridenbrad's Possessions"] = true,
+	["Broken Bottle"] = true,
+	["Broken Prong"] = true,
+	["Broken Relic"] = true,
+	["Broken Weapons Crate"] = true,
+	["Buzzbox 413"] = true,
+	["Buzzbox 723"] = true,
+	["Captain Stillwater's Charts"] = true,
+	["Captain's Footlocker"] = true,
+	["Captain's Log"] = true,
+	["Chester"] = true,
+	["Clutter"] = true,
+	["Codex of Shadows"] = true,
+	["Control Console"] = true,
+	["Crate of Foodstuffs"] = true,
+	["Crate of Left Over Supplies"] = true,
+	["Crate of Mandrake Essence"] = true,
+	["Crucible of Nazsharin"] = true,
+	["Crusader's Flare"] = true,
+	["Cultist Shrine"] = true,
+	["Cup of Elune"] = true,
+	["Curious Text"] = true,
+	["Damaged Crate"] = true,
+	["Decrepit Skeleton"] = true,
+	["Denalan's Planter"] = true,
+	["Disgusting Workbench"] = true,
+	["Dragonskin Scroll"] = true,
+	["Drakkisath's Brand"] = true,
+	["Dried Acorn"] = true,
+	["Dusty Journal"] = true,
+	["Earthen Ring Bonfire"] = true,
+	["Echo Three"] = true,
+	["Elaborate Disc"] = true,
+	["Elder Atkanok"] = true,
+	["Elder Mana'loa"] = true,
+	["Elune's Brazier"] = true,
+	["Elune's Handmaiden"] = true,
+	["Empty Crate"] = true,
+	["Empty Pedestal"] = true,
+	["Enormous Skull"] = true,
+	["Ettin Control Orb"] = true,
+	["Fel Orc Plans"] = true,
+	["Fjorn's Anvil"] = true,
+	["Flagpole"] = true,
+	["Flare Launcher"] = true,
+	["Flesh-bound Tome"] = true,
+	["Foebreaker Blueprints"] = true,
+	["Forgemaster's Log"] = true,
+	["Galaen's Journal"] = true,
+	["Garadar Bulletin Board"] = true,
+	["Gigantic Painite Cluster"] = true,
+	["Glowing Amber"] = true,
+	["Half-Buried Bottle"] = true,
+	["Half-buried Barrel"] = true,
+	["Half-buried Footlocker"] = true,
+	["Harpoon Crate"] = true,
+	["Head of the Chamberlain"] = true,
+	["Headquarters Radio"] = true,
+	["Heart of the Ancients"] = true,
+	["Hero's Call Board"] = true,
+	["Hidden Treasure"] = true,
+	["Hodir's Helm"] = true,
+	["Hodir's Horn"] = true,
+	["Hodir's Spear"] = true,
+	["Holly Preserver"] = true,
+	["Horde Communication Panel"] = true,
+	["Intrepid's Locked Strongbox"] = true,
+	["Inventor's Library Console"] = true,
+	["Iridescent Shards"] = true,
+	["Jade Tiger Pillar"] = true,
+	["Joseph's Chest"] = true,
+	["Karnitol's Chest"] = true,
+	["Keystone"] = true,
+	["Klaxxi Sonic Relay"] = true,
+	["Large Leather Backpacks"] = true,
+	["Lashh'an Tome"] = true,
+	["Legion Communicator"] = true,
+	["Lightforged Arch"] = true,
+	["Lightforged Crest"] = true,
+	["Lightforged Rod"] = true,
+	["Lin Family Scroll"] = true,
+	["Locked Chest"] = true,
+	["Loose Dirt"] = true,
+	["Lower Scrying Stone"] = true,
+	["Magister Duskwither's Journal"] = true,
+	["Marble Slab"] = true,
+	["Massive Glowing Egg"] = true,
+	["Master Control Pump"] = true,
+	["Maziel's Journal"] = true,
+	["Mouthwatering Brew"] = true,
+	["Musty Scroll"] = true,
+	["Naga Power Stone"] = true,
+	["Naga Tridents"] = true,
+	["Necromantic Focus"] = true,
+	["Old Jug"] = true,
+	["Old Lion Statue"] = true,
+	["Old Sign Fragment"] = true,
+	["Orders From Drakuru"] = true,
+	["Outhouse Hideout"] = true,
+	["Paxton's Field Cannon"] = true,
+	["Pile of Explosives"] = true,
+	["Plague Cauldron"] = true,
+	["Plagued Grain"] = true,
+	["Platform Control Panel"] = true,
+	["Prototype Console"] = true,
+	["Pulsing Crystal"] = true,
+	["Pure Twilight Egg"] = true,
+	["Ravager Egg"] = true,
+	["Research Equipment"] = true,
+	["Rhea's Final Note"] = true,
+	["Ringo's Sack"] = true,
+	["Runeforge"] = true,
+	["STAY OUT!"] = true,
+	["Sand-Covered Hieroglyphs"] = true,
+	["Sandscraper's Chest"] = true,
+	["Sandy Cookbook"] = true,
+	["Sandy Mound"] = true,
+	["Saronite Bomb Stack"] = true,
+	["Scourge Cauldron"] = true,
+	["Scroll of Auspice"] = true,
+	["Sealed Barrel"] = true,
+	["Sealed Crate"] = true,
+	["Sealed Supply Crate"] = true,
+	["Secret Lab Squawkbox"] = true,
+	["Sha-Haunted Crystal"] = true,
+	["Shards of Myzrael"] = true,
+	["Shovel"] = true,
+	["Signal Fire"] = true,
+	["Smouldering Stone"] = true,
+	["Stolen Explorers' League Document"] = true,
+	["Stone Slab"] = true,
+	["Stone of Inner Binding"] = true,
+	["Strange Fronded Plant"] = true,
+	["Strange Fruited Plant"] = true,
+	["Submerged Outhouse"] = true,
+	["Sunken Crate"] = true,
+	["Sunken Horde Chest"] = true,
+	["Sunken Treasure"] = true,
+	["Suspicious Hoofprint"] = true,
+	["Telaar Bulletin Board"] = true,
+	["The Commander's Cache"] = true,
+	["The Discs of Norgannon"] = true,
+	["The Sparklematic 5200"] = true,
+	["The Tan-Chao"] = true,
+	["The Twilight Apocrypha"] = true,
+	["Theramore Guard Badge"] = true,
+	["Tillers Shrine"] = true,
+	["Timeworn Coffer"] = true,
+	["Totem of Ruumbo"] = true,
+	["Treasure Chest"] = true,
+	["Treasure of the Shen'dralar"] = true,
+	["Trove of the Watchers"] = true,
+	["Twilight Cauldron"] = true,
+	["Unguarded Thunder Ale Barrel"] = true,
+	["Upper Scrying Stone"] = true,
+	["Voidstone"] = true,
+	["WANTED"] = true,
+	["Wanted Board"] = true,
+	["Wanted Poster"] = true,
+	["Wanted Poster: Deathclasp"] = true,
+	["Wanted Poster: Kel'gash the Wicked"] = true,
+	["Wanted!"] = true,
+	["Wanted: Thaelis the Hungerer"] = true,
+	["Warchief's Command Board"] = true,
+	["Weapons Cabinet"] = true,
+	["Westfall Deed"] = true,
+	["Winterfall Cauldron"] = true,
+	["Woodpaw Battle Map"] = true,
+	["Work Orders"] = true,
+	["Wrecked Crab Trap"] = true,
+	["Wrenchmen Recruitment Poster"] = true,
+	["Yuriv's Tombstone"] = true,
+	["Zim'Abwa"] = true,
+	["Zim'Rhuk"] = true,
+	["Zim'Torga"] = true,
+	["Zukk'ash Pod"] = true,
+}
+
 -- Where we have talked to an NPC: [map][name] = { "x|y", ... }
 
 function Quest:SawNPC (name)
 
+	self:LearnFloor (name)
 	local map = Nx.Map:GetMap (1)
 	local mapId = map and map.RMapId
 	local zone = mapId and Nx.MapIdToNxzone[mapId]
@@ -1069,6 +1276,9 @@ function Quest:CheckPlates()
 	-- The same name can be at several places: the nearest one counts
 	local yards = {}
 	local function add (g)
+		if THINGS[g.Name] then
+			return
+		end
 		local d = self:GiverYards (g)
 		if d < (yards[g.Name] or 99999) then
 			yards[g.Name] = d
@@ -1210,6 +1420,154 @@ function Quest:FixBossTargets()
 	end
 	if changed then
 		Nx.Quest.Watch:Update()
+	end
+end
+
+---------------------------------------------------------------------------------------
+-- The floors of the instances. The data has no floor, so everything was on the first one; on the
+-- map the floors are below each other (y + 100 for each). Where we know the floor, the point goes
+-- there, else to the floor we are on: we have to look for it there anyway.
+-- Learned when we talk to or target it: Nx.qdb.global.Floors[area id][name] = floor
+
+local FLOORS = {
+	[691] = { ["The Sparklematic 5200"] = 2 },
+}
+local floorIndexes = {}			-- [area id] = index: the points as they were in the data
+local floorIndex = {}			-- .Num, .Names, [n] = { T = table, K = key, A = before y, Y = y, B = after y, Name = name }
+
+-- Area id and floor, if we are in an instance with more than one floor
+
+function Quest:GetFloor()
+
+	local map = Nx.Map:GetMap (1)
+	local rid = map and map.RMapId
+	if not rid or not IsInInstance() or not Nx.Map:IsInstanceMap (rid) or map.InstMapId ~= rid or #(map.InstMapInfo or {}) < 6 then
+		return
+	end
+	local aid = Nx.IdToAId[rid]
+	local x, y = GetPlayerMapPosition ("player")
+	if not aid or GetCurrentMapAreaID() ~= aid or (x == 0 and y == 0) then
+		return
+	end
+	return aid, max (GetCurrentMapDungeonLevel() or 1, 1)
+end
+
+function Quest:LearnFloor (name)
+
+	local aid, floor = self:GetFloor()
+	if not aid or not name or not (Nx.qdb and Nx.qdb.global) then
+		return
+	end
+	local all = Nx.qdb.global.Floors or {}
+	Nx.qdb.global.Floors = all
+	all[aid] = all[aid] or {}
+	if strfind (name, "^%d+:%d+$") and all[aid][name] and all[aid][name] ~= floor then
+		floor = 0				-- An objective that is on several floors
+	end
+	if all[aid][name] ~= floor then
+		all[aid][name] = floor
+		self.FloorSet = nil
+	end
+end
+
+-- An objective got further: it is on this floor
+
+local progress = {}
+
+function Quest:WatchObjectives()
+
+	local inside = self:GetFloor()
+	for qi = 1, GetNumQuestLogEntries() do
+		local _, _, _, _, isHeader, _, _, _, id = GetQuestLogTitle (qi)
+		if not isHeader and id then
+			for i = 1, GetNumQuestLeaderBoards (qi) do
+				local text, _, done = GetQuestLogLeaderBoard (i, qi)
+				local key = id .. ":" .. i
+				local num = text and tonumber (strmatch (text, "(%d+)%s*/%s*%d+")) or done and 1 or 0
+				if inside and progress[key] and num > progress[key] then
+					self:LearnFloor (key)
+				end
+				progress[key] = num
+			end
+		end
+	end
+end
+
+local function IndexFloors (aid)
+
+	for _, e in ipairs (floorIndexes[aid] or {}) do			-- More quests were loaded: start from the data again
+		e.T[e.K] = format ("%s%s%s", e.A, e.Y, e.B)
+	end
+	floorIndex = { Names = {} }
+	floorIndexes[aid] = floorIndex
+	local function add (t, k, named, key)
+		local str = t[k]
+		if type (str) ~= "string" then
+			return
+		end
+		local a, zone, y, b = strmatch (str, "^([^|]*|(%d+)|%d+|[^|]*|)([%d%.]+)(.*)$")
+		y = tonumber (y)
+		if tonumber (zone) == aid and y and y <= 100 and strsub (str, 1, 1) ~= "|" then		-- "|": from FixBossTargets
+			floorIndex[#floorIndex + 1] = { T = t, K = k, A = a, Y = y, B = b, Name = named and Quest:UnpackSE (str) or key }
+		end
+	end
+	for id, q in pairs (Nx.Quests) do
+		if type (q) == "table" then
+			add (q, "Start", true)
+			add (q, "End", true)
+			for i, obj in pairs (type (q["Objectives"]) == "table" and q["Objectives"] or {}) do
+				if type (obj) == "table" then
+					for k in pairs (obj) do
+						add (obj, k, nil, id .. ":" .. i)
+					end
+				end
+			end
+		end
+	end
+end
+
+function Quest:SetFloors()
+
+	local aid, floor = self:GetFloor()
+	local num = self.Sorted and #self.Sorted or 0
+	if not aid or num == 0 then
+		return
+	end
+
+	floorIndex = floorIndexes[aid] or {}
+	if floorIndex.Num ~= num then
+		IndexFloors (aid)
+		floorIndex.Num = num
+		for _, e in ipairs (floorIndex) do
+			if e.Name then
+				floorIndex.Names[e.Name] = true
+			end
+		end
+		self.FloorSet = nil
+	end
+	local target = UnitName ("target")
+	if target and floorIndex.Names[target] and not UnitIsPlayer ("target") and CheckInteractDistance ("target", 4) then
+		self:LearnFloor (target)
+	end
+	if self.FloorSet == aid .. " " .. floor then
+		return
+	end
+	self.FloorSet = aid .. " " .. floor
+
+	local learned = Nx.qdb.global.Floors and Nx.qdb.global.Floors[aid] or {}
+	local known = FLOORS[aid] or {}
+	for _, e in ipairs (floorIndex) do
+		local f = e.Name and (learned[e.Name] or known[e.Name]) or floor
+		if f == 0 then
+			f = floor
+		end
+		e.T[e.K] = format ("%s%.2f%s", e.A, e.Y + (f - 1) * 100, e.B)
+	end
+	if #floorIndex > 0 then
+		if self.Watch and self.Watch.Update then
+			self.Watch:Update()
+		end
+		Redraw()
 	end
 end
 
@@ -1406,6 +1764,8 @@ live:SetScript ("OnUpdate", function (self, elapsed)
 	end
 	if tick % 10 == 0 and Nx.QInit then
 		Quest:ReadBossSpots()
+		Quest:WatchObjectives()
+		Quest:SetFloors()
 		Quest:FixBossTargets()
 		Quest:AgeBossKills()
 	end

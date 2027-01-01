@@ -82,6 +82,7 @@ The original showed no map in some instances (Wailing Caverns, for example), bec
 - Every instance that has a map in the game has it in Carbonite too. On entry, and on the big map, you see the whole floor.
 - **Bosses** are on the map with their picture. A killed one is gray with a check mark. Right click → **Goto** or **Mark as killed / alive**. The marks are cleared when the instance is reset, when your group breaks up, or when you have not been there for half an hour (raids: a week).
 - A quest that asks for a boss points to the place where the game's own map has it, not to the place in the database, which was sometimes wrong. The addon learns the bosses of an instance when you are in it for the first time.
+- **Floors**: the database does not know them, so every quest icon was on the first floor. Now the addon learns the floor when you talk to somebody, target them from near, or get further with an objective, and remembers it for all your characters. Until then the icon is on the floor you are on.
 - Distances are in real yards.
 - Quests of the zone outside are not drawn over the instance map, and a target outside does not pull the view away.
 
@@ -111,13 +112,13 @@ The four dots at the top are gray when they are off, and their tooltip says if t
 
 ## Tested
 
-Played on Stormgarde with low level characters, the starting zone of the pandaren included. Of the instances, the map and the quest targets were seen in Wailing Caverns; the pictures and the marks of the bosses were tested in simulation only. The level 86-90 quests, the learned quest givers and the confirmation window were tested in simulation only; reports are welcome. The other modules are unchanged.
+Played on Stormgarde with low level characters, the starting zone of the pandaren included. Of the instances, Wailing Caverns (map, quest targets) and Gnomeregan (bosses, a turn in on the second floor) were seen; learning the floor of the objectives was tested in simulation only. The level 86-90 quests, the learned quest givers and the confirmation window were tested in simulation only; reports are welcome. The other modules are unchanged.
 
 An icon can be a yard or two away from the NPC: that is the precision of the database.
 
 ## Changed files
 
-Changed in December 2026: `Carbonite/NxMap.lua`, `Carbonite/NxMapGuide.lua`, `Carbonite.Quests/NxQuest.lua`, `Carbonite.Quests/Carbonite.Quests.toc`, `Carbonite.Quests/Data/QuestNPC.lua`, `Carbonite.Quests/Data/Quests86-90.lua`, `Carbonite.Quests/Data/Quests1-10.lua`, `Carbonite.Quests/Data/Quests11-20.lua`, `Carbonite.Social/NxSocial.lua`.
+Changed since December 2026: `Carbonite/NxMap.lua`, `Carbonite/NxMapGuide.lua`, `Carbonite.Quests/NxQuest.lua`, `Carbonite.Quests/Carbonite.Quests.toc`, `Carbonite.Quests/Data/QuestNPC.lua`, `Carbonite.Quests/Data/Quests86-90.lua`, `Carbonite.Quests/Data/Quests1-10.lua`, `Carbonite.Quests/Data/Quests11-20.lua`, `Carbonite.Social/NxSocial.lua`.
 New: `Carbonite.Quests/NxQuestGivers.lua`, `Carbonite/Gfx/Map/IconExclaimG.tga`, `Carbonite/Gfx/Map/IconQuestionB.tga`.
 
 ## Credits
